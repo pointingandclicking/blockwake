@@ -77,5 +77,5 @@ const Net = (() => {
   }
   // A live channel. on = { event: handler }. Private, so the database decides who may listen and send
   const chan = (topic, on_, st) => { const c = sb.channel(topic, { config: { private: true, broadcast: { self: false, ack: false } } }); for (const k in on_) c.on('broadcast', { event: k }, m => { try { on_[k](m.payload) } catch (e) { } }); c.subscribe(s => { c.state_ = s; if (st) st(s) }); return c }, drop = c => { try { sb.removeChannel(c) } catch (e) { } };
-  return { open, push, on, chan, drop, doing, shown: shownNow, call: (fn, args) => { if (!sb || !user) throw new Error('Sign in first'); return rpc(fn, args) }, signed: () => !!(on && user && captain && synced), name: () => captain ? captain.name : 'Captain', skip: n => { if (lastGold !== null) lastGold += n } }
+  return { open, push, on, auth: async () => { if (sb.realtime) await sb.realtime.setAuth() }, chan, drop, doing, shown: shownNow, call: (fn, args) => { if (!sb || !user) throw new Error('Sign in first'); return rpc(fn, args) }, signed: () => !!(on && user && captain && synced), name: () => captain ? captain.name : 'Captain', skip: n => { if (lastGold !== null) lastGold += n } }
 })();
