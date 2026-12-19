@@ -45,6 +45,7 @@ Email sign-in is off by default, because Supabase's built-in sender only deliver
 | `room.js` | The casino interior: tables, dice, wheel, reels, cards |
 | `town.js` | Harbour Rest on foot, its people, and tying up at a quay |
 | `casino.js` | Visiting and running casinos, betting |
+| `live.js` | Other captains' ships and people, waving, and chat |
 | `net.js` | Sign-in, cloud saves, crews, invites, leaderboards |
 | `supabase/migrations` | Tables, access rules and the functions the game may call |
 
@@ -52,6 +53,8 @@ Email sign-in is off by default, because Supabase's built-in sender only deliver
 - **Score fairness.** The game runs in the player's browser, so a determined cheater can report false numbers. The database limits how fast a score can climb (250 gold and 2 ships a minute) and never trusts a total outright. That stops silly scores, not patient cheating.
 - **Names are public.** Captain and crew names appear on the leaderboards. There is no bad-word filter yet, so rename or delete offenders in the Supabase table editor.
 - **The online list is public.** It shows captain names, crews and a rough activity for anyone signed in and playing in the last two and a half minutes. Players can hide themselves under Crews and ranks.
+- **Live ships** travel over Supabase Realtime. Each captain has a private topic that only they can send on, set by the policies in `0005_live.sql`. Ships are only sent when they stray from where others expect them, to save messages. Nobody can damage another captain's ship.
+- **Chat goes through the database**, which filters words, blocks links, limits speed and then broadcasts. Messages are deleted after about 7 days. Three different captains reporting someone within a day mutes them for an hour. Read the `reports` table in Supabase. To mute someone yourself: `update public.captains set muted_until = now() + interval '7 days' where name = 'Name';`
 - **Public names are filtered** against the `blocked_words` table. Add a word with `insert into public.blocked_words values ('word');` in the SQL Editor.
 - **Casinos use game gold only.** Every roll and card for visitors happens in the database; owners at their own tables play with worthless house chips dealt in the browser. For visitors, bets are capped by what the vault can pay, and each player can buy at most 3,000 chips a day. Gold won, banked or looted this way never counts on the leaderboards. Purse gold itself still lives in the player's browser, so those daily caps are what limit forged gold. Don't add real-money purchases or cash-outs: that would make it real gambling, with the licensing that brings.
 - **Not shared seas yet.** Each player sails their own world. Crews share invites, scores and ranks.
