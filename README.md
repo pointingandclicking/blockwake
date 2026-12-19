@@ -38,6 +38,8 @@ Email sign-in is off by default, because Supabase's built-in sender only deliver
 | `game.js` | Sea, islands, sailing, combat, walking |
 | `world.js` | Weather, items, skeletons, jobs, hired crew, your island |
 | `ui.js` | Shipyard, HUD, chart, port, controls, local saves |
+| `hands.js` | First-person arms, items, animations, the concertina and its tunes |
+| `bones.js` | Skeletons and treasure guards |
 | `island.js` | Your island: plans, the works crew, strongbox runs, thieves, wrecks |
 | `casino.js` | Visiting and running casinos |
 | `net.js` | Sign-in, cloud saves, crews, invites, leaderboards |
