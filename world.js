@@ -15,7 +15,7 @@ const STORM = { top: C('#25323c'), hor: C('#5d7078'), deep: C('#0a3140'), shoal:
 function stormLight(ni) {
   const k = storm.k * .88, n = 1 - ni * .75, f = (o, c) => o.lerp(_c.copy(c).multiplyScalar(n), k); f(skyU.top.value, STORM.top); f(skyU.hor.value, STORM.hor); f(seaU.deep.value, STORM.deep); f(seaU.shoal.value, STORM.shoal); f(seaU.sunC.value, STORM.sun);
   const fl = storm.flash > 0 && Math.sin(storm.flash * 60) > -.3 ? storm.flash * 2.6 : 0; seaU.sky.value.copy(skyU.hor.value); scene.fog.color.copy(skyU.hor.value); sun.intensity *= 1 - k * .55; hemi.intensity = hemi.intensity * (1 - k * .18) + fl; stormClouds.material.emissive.setRGB(.11 + fl, .14 + fl, .17 + fl);
-  scene.fog.near = lerp(140, 55, k); scene.fog.far = lerp(480, 270, k); seaU.fogR.value.set(scene.fog.near, scene.fog.far)
+  scene.fog.near = lerp(140, 55, k); scene.fog.far = lerp(480, 270, k); seaU.fogR.value.set(scene.fog.near, scene.fog.far); const ind = pl.mode === 'room' && mode === 'sea'; hemi.color.set(ind ? 0xffe9c8 : 0xdff4ff); hemi.groundColor.set(ind ? 0xc9a078 : 0x8a7a64); if (ind) { hemi.intensity = .95; sun.intensity = .22; sun.color.set(0xffe2b8) }
 }
 const seaState = () => lerp(1.15 + .4 * Math.sin(clock / 60) + .15 * Math.sin(clock / 23), 3.1, storm.k);
 function stepStorm(dt) {
@@ -118,6 +118,6 @@ function stepWorld(dt) {
   stepStorm(dt); brains(); stepBones(dt); stepCrew(dt); lookout(); stepIsle(dt); stepWorks(dt); stepBox(dt); stepDolphins(dt); stepBottle(dt); const j = save.job; if (j && j.t === 'cargo' && (j.left -= dt) <= 0) { save.job = null; toast('The spice spoiled. No pay, but nothing lost.') }
   if (clock - hurtT > 7) pl.hp = Math.min(100, pl.hp + dt * 4); if (!onFoot() && pl.mode !== 'helm' && pl.mode !== 'gun') setScope(false)
 }
-function stepRain() { if (!rain.visible) return; rain.position.set(cam.position.x, cam.position.y - 22 - (clock * 42 % 40), cam.position.z); rain.material.opacity = storm.k * .5 }
+function stepRain() { if (pl.mode === 'room') rain.visible = false; if (!rain.visible) return; rain.position.set(cam.position.x, cam.position.y - 22 - (clock * 42 % 40), cam.position.z); rain.material.opacity = storm.k * .5 }
 // Money owed on docking. Returns a line for the port screen.
 function settle() { let s = ''; if (save.fine) { const f = Math.min(save.fine, Math.max(0, save.gold)); save.gold -= f; save.fine = 0; s += ` Paid a ${f} gold fine for the trader.` } if (save.crew.length) { const w = save.crew.length * (built('tavern') ? WAGE / 2 : WAGE); if (purse() >= w) { save.gold -= w; save.unpaid = 0; s += ` Crew paid ${w} gold.` } else { save.unpaid = 1; s += ` You can’t cover the crew’s ${w} gold, so they’ll rest until you can.` } } save.food = Math.max(5, save.food); board = offers(); return s }

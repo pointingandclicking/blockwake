@@ -90,7 +90,7 @@ function genIsland(id, x, z, R, kind) {
   }
   const at = (px, pz, w, l, hh, k) => { const i0 = Math.round(px / CELL + n / 2), j0 = Math.round(pz / CELL + n / 2); for (let j = j0; j < j0 + l; j++) for (let i = i0; i < i0 + w; i++) if (i >= 0 && j >= 0 && i < n && j < n) { I.h[j * n + i] = hh; I.k[j * n + i] = k } };
   if (kind === 'harbour') {
-    at(-16, -14, 22, 30, 3, 10); at(-4, 8, 5, 34, 2, 0); at(-13, R - 6, 14, 4, 2, 0); at(-21, -12, 4, 4, 17, 21); at(-20.2, -11.2, 3, 3, 19, 22); at(8, -9, 6, 5, 8, 20); at(9, 2, 5, 5, 7, 20); at(-16, 5, 5, 4, 7, 20);
+    at(-16, -14, 22, 30, 3, 10); at(-4, 8, 5, 34, 2, 0); at(-13, R - 6, 14, 4, 2, 0); at(-21, -12, 4, 4, 17, 21); at(-20.2, -11.2, 3, 3, 19, 22); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const X = (i + .5 - n / 2) * CELL, Z = (j + .5 - n / 2) * CELL; if (Z > 53 && Math.abs(X) < 28 && I.k[j * n + i] !== 0) { I.h[j * n + i] = -5; I.k[j * n + i] = 11 } }
   }
   const b = bucket(), g = bucket(), o = [x - n / 2 * CELL, z - n / 2 * CELL], H_ = (i, j) => i < 0 || j < 0 || i >= n || j >= n ? -6 : I.h[j * n + i];
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -250,7 +250,7 @@ function addMark() { for (let k = 0; k < 400; k++) { const I = islands[1 + Math.
 /* ---------- player on foot ---------- */
 const pl = { mode: 'helm', p: new V3(), yaw: 0, pitch: -.1, vy: 0, gnd: false, gun: -1, carry: null, zoom: 26 };
 const blockAt = (S, x, y, z) => inB(x, y, z) ? S.t[ix(x, y, z)] : 0;
-function hitShip(S, p, h = 1.65) { for (let y = Math.floor(p.y); y <= Math.floor(p.y + h); y++) for (let z = Math.floor(p.z - .27); z <= Math.floor(p.z + .27); z++) for (let x = Math.floor(p.x - .27); x <= Math.floor(p.x + .27); x++) { const k = blockAt(S, x, y, z); if (!k) continue; const bs = colBoxes(k, S.r[ix(x, y, z)]); if (bs) for (const b of bs) if (p.x + .27 > x + b[0] && p.x - .27 < x + b[3] && p.y + h > y + b[1] && p.y < y + b[4] && p.z + .27 > z + b[2] && p.z - .27 < z + b[5]) return true } return false }
+function hitShip(S, p, h = 1.8) { for (let y = Math.floor(p.y); y <= Math.floor(p.y + h); y++) for (let z = Math.floor(p.z - .27); z <= Math.floor(p.z + .27); z++) for (let x = Math.floor(p.x - .27); x <= Math.floor(p.x + .27); x++) { const k = blockAt(S, x, y, z); if (!k) continue; const bs = colBoxes(k, S.r[ix(x, y, z)]); if (bs) for (const b of bs) if (p.x + .27 > x + b[0] && p.x - .27 < x + b[3] && p.y + h > y + b[1] && p.y < y + b[4] && p.z + .27 > z + b[2] && p.z - .27 < z + b[5]) return true } return false }
 function deckSpot(S) { const h = S.helm || { x: CX, y: 4, z: 16, r: 0 }, d = DIR[h.r]; for (let up = 0; up < 8; up++) for (const [a, b] of [[-d[0], -d[1]], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [2, 0], [-2, 0], [0, 2]]) { const p = new V3(h.x + a + .5, h.y + up + .02, h.z + b + .5); if (!hitShip(S, p) && hitShip(S, p.clone().setY(p.y - 1.2))) return p } return new V3(h.x + .5, h.y + 2, h.z + .5) }
 const key = {}, tj = { x: 0, y: 0 };
 function walk(dt) {
@@ -274,13 +274,13 @@ function leaveHelm() { pl.mode = 'deck'; pl.p.copy(deckSpot(me)); pl.yaw = angd(
 function takeHelm() { pl.mode = 'helm'; pl.yaw = me.h; pl.pitch = -.22; me.anchor = false }
 // What E does right now
 function action() {
-  if (me.dead) return null;
+  if (me.dead) return null; if (pl.mode === 'room') return Room.action(); const talk = townTalk(); if (talk) return talk;
   const extra = worldAction(); if (extra) return extra;
   if (pl.mode === 'helm') { if (inPort()) return { l: loot.length ? `Dock: repair, upgrade, sell ${loot.length} loot` : (boxVal() && Math.hypot(me.x, me.z) < 108 ? 'Dock and bank your strongbox' : 'Dock: repair and upgrade'), f: dock }; return { l: 'Leave the helm', f: () => { setScope(false); me.hold = me.h; leaveHelm(); if (me.anchor || me.set === 0) return; toast(has('helm') ? (wp ? 'Helmsman: aye, making for the mark' : 'Helmsman: holding this course') : 'Wheel lashed. She’ll hold this course and speed. X drops the anchor.') } } }
   if (pl.mode === 'gun') return { l: 'Step back from the gun', f: () => { pl.mode = 'deck' } };
   if (pl.mode === 'deck') {
     if (pl.carry && stow(pl.carry.n, pl.carry.v)) pl.carry = null; const h = me.helm, p = pl.p; if (h && Math.hypot(p.x - h.x - .5, p.z - h.z - .5) < 1.9 && Math.abs(p.y - h.y) < 1.5) return { l: 'Take the helm', f: takeHelm };
-    for (const i of me.guns()) { const g = me.gunPos(i).l; if (Math.hypot(g.x - p.x, g.z - p.z) < 1.7 && Math.abs(g.y - p.y) < 1.3) return { l: 'Man the cannon', f: () => { pl.mode = 'gun'; pl.gun = i; pl.yaw = me.r[i] * Math.PI / 2; pl.pitch = .06 } } } return null
+    for (const i of me.guns()) { const g = me.gunPos(i).l; if (Math.hypot(g.x - p.x, g.z - p.z) < 1.7 && Math.abs(g.y - p.y) < 1.3) return { l: 'Man the cannon', f: () => { pl.mode = 'gun'; pl.gun = i; pl.yaw = me.r[i] * Math.PI / 2; pl.pitch = .06 } } } return townAction()
   }
   const p = pl.p; for (const m of marks) if (Math.hypot(m.x - p.x, m.z - p.z) < 2.6 && Math.abs(m.g - p.y) < 2) return pl.carry ? { l: 'Hands full. Take the chest to your ship', f() { } } : { l: `Dig (${m.dig}/5)`, f: () => { m.dig++; digHook(m); SFX.dig(); for (let i = 0; i < 9; i++)puff(m.x, m.g + .2, m.z, rr(3), 3 + Math.random() * 4, rr(3), .28, 1, [.86, .74, .5], 13); if (m.dig >= 5) { pl.carry = { n: 'Treasure chest', v: m.val }; scene.remove(m.m); marks.splice(marks.indexOf(m), 1); addMark(); SFX.coin(); toast(`Treasure chest, worth ${m.val} gold. Get it aboard.`) } } };
   const l = me.toL(p.clone()); if (l.x > -5 && l.x < W + 5 && l.z > -4 && l.z < L + 4) return { l: 'Climb aboard', f: () => { pl.mode = 'deck'; pl.p.copy(deckSpot(me)); pl.yaw = angd(pl.yaw, me.h); pl.vy = 0 } };
@@ -309,7 +309,7 @@ let modal = null, mode = 'title', store = () => { }, toast = () => { }, save = {
 let SPAWN = [4, 84, 0]; const berthPort = home => { if (!home && built('jetty') && nearIsle()) { const s = isleSpot(); SPAWN = [s.x, s.z, s.h] } else SPAWN = [4, 84, 0] };
 function dock() { berthPort(); const n = loot.length, v = loot.reduce((a, l) => a + l.v, 0); save.gold += v; save.planks = Math.max(60, save.planks); loot = []; const owed = (SPAWN[0] === 4 ? bankBox() : '') + settle(); store(); if (v) SFX.coin(); openYard(); UI.port(v ? `Sold ${n} loot for ${v} gold. Ship repaired.${owed}` : 'Ship repaired, good as new.' + owed) }
 function openYard() { mode = 'yard'; me.yard = true; me.reset(); me.x = SPAWN[0]; me.z = SPAWN[1]; me.h = SPAWN[2]; me.anchor = true; setScope(false); storm.k = 0; rain.visible = false; pl.carry = null; document.exitPointerLock && document.exitPointerLock(); UI.enterYard() }
-function setSail() { mode = 'sea'; me.yard = false; me.yMax = H; me.reset(); me.h = SPAWN[2]; me.x = SPAWN[0] + Math.sin(me.h) * 8; me.z = SPAWN[1] + Math.cos(me.h) * 8; quiet = clock + 25; pl.hp = 100; me.anchor = false; me.setSail(.34); pl.zoom = clamp(me.hy.len * 1.15, 18, 40); takeHelm(); UI.enterSea() }
+function setSail() { mode = 'sea'; me.yard = false; me.yMax = H; me.reset(); me.h = SPAWN[2]; me.x = SPAWN[0] + Math.sin(me.h) * 8; me.z = SPAWN[1] + Math.cos(me.h) * 8; quiet = clock + 25; pl.hp = 100; me.anchor = false; me.moor = null; me.setSail(.34); pl.zoom = clamp(me.hy.len * 1.15, 18, 40); takeHelm(); UI.enterSea() }
 function tow() { berthPort(true); unbox(); loot = []; pl.carry = null; save.planks = Math.max(60, save.planks); setSail(); store(); toast('Towed to harbour and fully repaired') }
 function drown() { setScope(false); berthPort(true); mode = 'lost'; document.exitPointerLock && document.exitPointerLock(); UI.lost(loot.length, sinkBox()) }
 
@@ -318,16 +318,19 @@ function camera(dt) {
   let d; me.crew.visible = !!me.helm && (pl.mode === 'helm' || mode === 'title'); hold.visible = false; if (!(mode === 'title' || pl.mode === 'helm' && mode === 'sea') && hands.helm && mode === 'sea') me.crew.visible = false; scopeCam(); handView(dt);
   if (mode === 'title') { const a = clock * .06 + 2.5, r = 34; cam.position.set(me.x + Math.sin(a) * r, 11 + Math.sin(clock * .1) * 2, me.z + Math.cos(a) * r); cam.lookAt(me.x, 5.5, me.z); return }
   if (mode === 'yard') { UI.yardCam(); return }
+  if (pl.mode === 'room') { Room.camera(); return }
   d = look.set(Math.sin(pl.yaw) * Math.cos(pl.pitch), Math.sin(pl.pitch), Math.cos(pl.yaw) * Math.cos(pl.pitch));
   if (pl.mode === 'helm' && pl.scope) { scopePos(cam.position, pl.yaw); cam.position.y = Math.max(cam.position.y, waveH(cam.position.x, cam.position.z) + 1.5); cam.lookAt(_v.copy(cam.position).add(d)) }
   else if (pl.mode === 'helm') { const ty = 5 + me.hy.len * .12; camT.set(me.x, me.y + ty + 2.5, me.z).addScaledVector(d, -pl.zoom); camT.y = Math.max(camT.y, waveH(camT.x, camT.z) + 1.2, ground(camT.x, camT.z) + 1); cam.position.copy(camT); cam.lookAt(_v.copy(camT).add(d)) }
-  else if (pl.mode === 'land') { cam.position.copy(pl.p); cam.position.y += 1.55; cam.lookAt(_v.copy(cam.position).add(d)); if (pl.carry) { hold.visible = true; hold.position.copy(cam.position).addScaledVector(d, .82); hold.position.y -= .5; hold.rotation.set(0, pl.yaw, 0) } }
-  else { const yw = pl.yaw + me.h; d.set(Math.sin(yw) * Math.cos(pl.pitch), Math.sin(pl.pitch), Math.cos(yw) * Math.cos(pl.pitch)); if (pl.mode === 'gun') { if (!me.t[pl.gun]) { pl.mode = 'deck'; return } const g = me.gunPos(pl.gun).l, a = me.r[pl.gun] * Math.PI / 2; cam.position.copy(me.toW(_v2.set(g.x - Math.sin(a) * .9, g.y + .75, g.z - Math.cos(a) * .9))) } else cam.position.copy(me.toW(_v2.copy(pl.p).setY(pl.p.y + 1.5))); cam.lookAt(_v.copy(cam.position).add(d)); cam.rotateZ(me.roll * .5) }
+  else if (pl.mode === 'land') { cam.position.copy(pl.p); cam.position.y += 1.78; cam.lookAt(_v.copy(cam.position).add(d)); if (pl.carry) { hold.visible = true; hold.position.copy(cam.position).addScaledVector(d, .82); hold.position.y -= .5; hold.rotation.set(0, pl.yaw, 0) } }
+  else { const yw = pl.yaw + me.h; d.set(Math.sin(yw) * Math.cos(pl.pitch), Math.sin(pl.pitch), Math.cos(yw) * Math.cos(pl.pitch)); if (pl.mode === 'gun') { if (!me.t[pl.gun]) { pl.mode = 'deck'; return } const g = me.gunPos(pl.gun).l, a = me.r[pl.gun] * Math.PI / 2; cam.position.copy(me.toW(_v2.set(g.x - Math.sin(a) * .9, g.y + .75, g.z - Math.cos(a) * .9))) } else cam.position.copy(me.toW(_v2.copy(pl.p).setY(pl.p.y + 1.74))); cam.lookAt(_v.copy(cam.position).add(d)); cam.rotateZ(me.roll * .5) }
   if (shake > 0) { shake -= dt; cam.position.x += rr(shake * .35); cam.position.y += rr(shake * .35) }
 }
 let ni = 0, last = 0, barrelT = 12, slowN = 0;
 function step(dt) {
   clock += dt; seaT += dt; calm = mode === 'yard' ? lerp(calm, .3, dt * 3) : lerp(calm, mode === 'sea' ? seaState() : 1, dt * .5); wind.a += Math.sin(clock * .02) * dt * .012;
+  if (mode === 'sea' && pl.mode === 'room') { if (!modal) Room.walk(dt); stepIsle(dt); stepWorks(dt); pl.use = false; return stepParts(dt) }
+  stepTown(dt);
   if (mode === 'sea' || mode === 'lost') {
     if (pl.mode === 'helm') { const s = (key.KeyA || key.ArrowLeft ? 1 : 0) - (key.KeyD || key.ArrowRight ? 1 : 0) - tj.x, h0 = me.h; me.rud = lerp(me.rud, clamp(s, -1, 1), Math.min(1, dt * 3)); me.step(dt); pl.yaw += me.h - h0 } else { if (mode === 'sea' && pl.mode !== 'gun') walk(dt); if (me.anchor) me.rud = lerp(me.rud, 0, dt); else if (has('helm')) autoHelm(dt); else lashed(dt); me.step(dt) }
     if (pl.mode === 'gun' && mode === 'sea' && pl.gun >= 0) { const a = me.r[pl.gun] * Math.PI / 2; pl.yaw = a + clamp(angd(pl.yaw, a), -.62, .62); pl.pitch = clamp(pl.pitch, -.4, .55) }
@@ -343,6 +346,6 @@ function draw() {
   const near = [me, ...[...foes, ...(barge ? [barge] : [])].filter(S => !S.gone).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))]; near.forEach((S, i) => { if (S.foe) S.g.visible = Math.hypot(S.x - f.x, S.z - f.z) < 490; if (S.dirty && S.g.visible) S.remesh(); if (i < SHIPS) { seaU.on.value[i] = S.g.visible && !(S === me && UI.dry && mode === 'yard') ? 1 : 0; seaU.inv.value[i].copy(S.g.matrixWorld).invert(); seaU['dry' + i].value = S.tex } });
   if (me.helm) { lamp.position.copy(me.toW(new V3(CX + .5, me.helm.y + 3, me.helm.z + 2))); lamp.intensity = ni * 1.1 } stepRain(); renderer.render(scene, cam)
 }
-function frame(now) { requestAnimationFrame(frame); let dt = (now - last) / 1000; last = now; if (!(dt > 0)) return; if (dt > .045 && renderer.shadowMap.enabled) { if (++slowN > 90) { renderer.shadowMap.enabled = false; sun.castShadow = false; renderer.setPixelRatio(1); for (const k in M) M[k].needsUpdate = true } } else slowN = Math.max(0, slowN - 1); dt = Math.min(dt, .05); const pause = mode === 'sea' && modal; if (!document.hidden) { if (!pause) step(dt); ni = light(mode === 'yard' || pause ? 0 : dt); camera(pause ? 0 : dt); updateAim(); draw(); UI.hud(dt) } }
+function frame(now) { requestAnimationFrame(frame); let dt = (now - last) / 1000; last = now; if (!(dt > 0)) return; if (dt > .045 && renderer.shadowMap.enabled) { if (++slowN > 90) { renderer.shadowMap.enabled = false; sun.castShadow = false; renderer.setPixelRatio(1); for (const k in M) M[k].needsUpdate = true } } else slowN = Math.max(0, slowN - 1); dt = Math.min(dt, .05); const pause = mode === 'sea' && modal; if (!document.hidden) { if (!pause) step(dt); ni = light(mode === 'yard' || pause ? 0 : dt); Room.frame(dt); camera(pause ? 0 : dt); updateAim(); draw(); UI.hud(dt) } }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = baseFov(); cam.updateProjectionMatrix() }
 addEventListener('resize', resize);
