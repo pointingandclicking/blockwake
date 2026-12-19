@@ -26,7 +26,7 @@ const Net = (() => {
     if (cloud) { if (mine && (cloud.ts || 0) <= bootTs + 1500) synced = true; else if (mine || save.uid || fresh()) return adopt(cloud); else { pendingCloud = cloud; tabN = 'me'; return open() } } else { if (save.uid && !mine) return adopt(null); synced = true }
     await after()
   }
-  async function after() { if (synced) { store(); await push(true) } crew = await rpc('my_crew'); if (invite) { tabN = 'crew'; open() } draw() }
+  async function after() { if (synced) { store(); await push(true) } crew = await rpc('my_crew'); if (window.Casino) Casino.login().catch(() => { }); if (invite) { tabN = 'crew'; open() } draw() }
   const act = f => async e => { const b = e && e.currentTarget; if (b) b.disabled = true; say(''); try { await f() } catch (x) { say(x.message || 'That didn’t work. Try again.') } if (b) b.disabled = false; draw() };
   const say = t => setT('netMsg', t);
 
@@ -66,5 +66,5 @@ const Net = (() => {
     const ready = setInterval(() => { if (!me) return; clearInterval(ready); lastGold = save.gold; sb.auth.onAuthStateChange((ev, s) => setTimeout(() => { const u = s && s.user; if (!u) { user = captain = crew = null; draw(); if (invite && ev === 'INITIAL_SESSION') open('crew'); return } if (loadedFor === u.id) return; loadedFor = u.id; user = u; load().catch(() => { loadedFor = null; toast('Couldn’t reach your online save. Playing offline for now.') }) }, 0)) }, 100);
     setInterval(push, 60000); document.addEventListener('visibilitychange', () => { if (document.hidden && me) { store(); push() } })
   }
-  return { open, push, on }
+  return { open, push, on, call: (fn, args) => { if (!sb || !user) throw new Error('Sign in first'); return rpc(fn, args) }, signed: () => !!(on && user && captain && synced), name: () => captain ? captain.name : 'Captain', skip: n => { if (lastGold !== null) lastGold += n } }
 })();
