@@ -335,7 +335,7 @@ function step(dt) {
     barrelT -= dt; if (barrelT < 0) { barrelT = 22; const a = me.h + rr(1), d = 110 + Math.random() * 70, x = me.x + Math.sin(a) * d, z = me.z + Math.cos(a) * d; if (!islandAt(x, z) && crates.length < 14) { dropCrate(x, z, 0, ''); crates[crates.length - 1].planks = 15 } }
     for (const I of islands) if (!I.seen && Math.hypot(I.x - me.x, I.z - me.z) < I.R + 90) { I.seen = true; toast(I.name) }
     if (me.dead && mode === 'sea') drown()
-  } else if (mode === 'title') { me.step(dt) } else if (mode === 'yard') { me.roll = lerp(me.roll, 0, dt * 4); me.pitch = lerp(me.pitch, 0, dt * 4); UI.yardStep(dt) }
+  } else if (mode === 'title') { me.step(dt) } else if (mode === 'yard') { me.roll = lerp(me.roll, 0, dt * 4); me.pitch = lerp(me.pitch, 0, dt * 4); UI.yardStep(dt); stepWorks(dt) }
   stepParts(dt)
 }
 function draw() {
