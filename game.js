@@ -1,0 +1,347 @@
+'use strict';
+/* Blockwake game: sea, islands, ships, walking, guns, enemies, treasure */
+// Upgrades bought in port. They belong to the captain, so they carry over to any ship.
+const UPG = [
+  { k: 'hull', n: 'Hardened timbers', d: l => `Hull takes ${l * 20}% more punishment`, c: [200, 450, 900] }, { k: 'sail', n: 'Finer rigging', d: l => `${l * 8}% more speed`, c: [150, 400, 850] },
+  { k: 'turn', n: 'Balanced rudder', d: l => `Turns ${l * 15}% faster`, c: [120, 300, 650] }, { k: 'load', n: 'Drilled gun crew', d: l => `Guns reload ${l * 14}% quicker`, c: [200, 500, 1000] },
+  { k: 'shot', n: 'Heavy shot', d: l => `Cannonballs hit ${l * 18}% harder`, c: [250, 550, 1100] }, { k: 'pump', n: 'Bilge pumps', d: l => `Floods ${l * 20}% slower`, c: [150, 350, 700] },
+  { k: 'fix', n: 'Ship’s carpenter', d: l => `Repairs ${l * 35}% faster`, c: [120, 300, 600] }, { k: 'ram', n: 'Steel ram', d: l => `Rams do ${l * 40}% more damage, and cost you ${l * 20}% less`, c: [180, 420, 850] }];
+const up = k => save.up[k] || 0, partsOwned = () => SHOP.reduce((m, s) => save.owned.includes(s.n) ? Math.max(m, s.parts ?? (s.parts = hydro(s.f().t).cost)) : m, 0), charge = h => save.free ? 0 : Math.max(0, h.cost - partsOwned()), purse = () => save.gold - charge(me.full);
+const V3 = THREE.Vector3, clamp = (a, b, c) => Math.max(b, Math.min(c, a)), lerp = (a, b, k) => a + (b - a) * k, TAU = Math.PI * 2;
+const angd = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d };
+const TOUCH = matchMedia('(pointer:coarse)').matches, G = 15, WORLD = 860;
+const $ = id => document.getElementById(id);
+
+const canvas = $('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !TOUCH, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1.4 : 1.75)); renderer.shadowMap.enabled = !TOUCH; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .1, 1600); scene.fog = new THREE.Fog(0xbfe6ee, 140, 480);
+const atlas = makeAtlas();
+const M = {
+  solid: new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true }), glow: new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true }),
+  glass: new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, transparent: true, opacity: .55 }), sail: new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, side: THREE.DoubleSide, emissive: 0x2a2824 })
+};
+const hemi = new THREE.HemisphereLight(0xdff4ff, 0x8a7a64, .72), sun = new THREE.DirectionalLight(0xfff0cf, .95); scene.add(hemi, sun, sun.target);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 220 }); sun.shadow.bias = -.0012; sun.shadow.normalBias = .04;
+const lamp = new THREE.PointLight(0xffc870, 0, 34, 1.6); scene.add(lamp);
+
+/* ---------- sea ---------- */
+const WAVES = [[.8, .6, .105, .34, .95], [-.5, .86, .16, .2, 1.25], [.98, -.17, .23, .12, 1.6], [-.2, -.98, .05, .5, .62]];
+let seaT = 0, calm = 1;
+const waveH = (x, z) => { let h = 0; for (const w of WAVES) h += Math.sin((x * w[0] + z * w[1]) * w[2] + seaT * w[4]) * w[3]; let a = 1; for (const i of seaU.isl.value) a = Math.min(a, Math.max(0, (Math.hypot(x - i.x, z - i.y) - i.z) / 50)); return h * calm * (.28 + .72 * a) };
+const islands = [], NI = 13, SHIPS = 4;
+const f2 = n => Number(n).toFixed(4);
+const dryU = [...Array(SHIPS)].map(() => new THREE.DataTexture(new Uint8Array(4), 1, 1));
+const seaU = { t: { value: 0 }, calm: { value: 1 }, sunDir: { value: new V3(0, 1, 0) }, deep: { value: new THREE.Color() }, shoal: { value: new THREE.Color() }, sky: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, fogR: { value: new THREE.Vector2(140, 480) }, isl: { value: [...Array(NI)].map(() => new V3(0, 0, 1)) }, inv: { value: [...Array(SHIPS)].map(() => new THREE.Matrix4()) }, on: { value: new Array(SHIPS).fill(0) } };
+dryU.forEach((t, i) => seaU['dry' + i] = { value: t });
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(1100, 1100, TOUCH ? 150 : 230, TOUCH ? 150 : 230).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+  uniforms: seaU, transparent: true, side: THREE.DoubleSide,
+  vertexShader: `uniform float t,calm;uniform vec3 isl[${NI}];varying vec3 wp;void main(){vec4 w=modelMatrix*vec4(position,1.);float h=0.;${WAVES.map(w => `h+=sin((w.x*${f2(w[0])}+w.z*${f2(w[1])})*${f2(w[2])}+t*${f2(w[4])})*${f2(w[3])};`).join('')}float at=1.;for(int i=0;i<${NI};i++)at=min(at,max(0.,(distance(w.xz,isl[i].xy)-isl[i].z)/50.));w.y+=h*calm*(.28+.72*at);wp=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader: `uniform float t,calm;uniform vec3 sunDir,deep,shoal,sky,sunC;uniform vec2 fogR;uniform vec3 isl[${NI}];uniform mat4 inv[${SHIPS}];uniform float on[${SHIPS}];${dryU.map((_, i) => `uniform sampler2D dry${i};`).join('')}varying vec3 wp;
+  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+  float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+  void main(){
+  ${dryU.map((_, i) => `if(on[${i}]>.5){vec3 q=(inv[${i}]*vec4(wp,1.)).xyz+vec3(${f2(W / 2)},0.,${f2(L / 2)});if(q.x>0.&&q.z>0.&&q.x<${f2(W)}&&q.z<${f2(L)}){vec4 d=texture2D(dry${i},vec2(q.x/${f2(W)},q.z/${f2(L)}))*255.;if(d.g>.5&&q.y>d.r-.6&&q.y<d.g+.02)discard;}}`).join('')}
+  vec2 p=floor(wp.xz*2.)/2.;vec2 g=vec2(0.);${WAVES.map(w => `{float c=cos((p.x*${f2(w[0])}+p.y*${f2(w[1])})*${f2(w[2])}+t*${f2(w[4])})*${f2(w[3] * w[2])};g+=c*vec2(${f2(w[0])},${f2(w[1])});}`).join('')}
+  float D=distance(wp,cameraPosition),near=1.-smoothstep(30.,200.,D);
+  g=g*calm+(vec2(ns(p*.55+t*.5),ns(p*.55+9.-t*.45))-.5)*.34*near;
+  vec3 n=normalize(vec3(-g.x,1.,-g.y)),v=normalize(cameraPosition-wp);float fr=pow(1.-max(dot(n,v),0.),4.);
+  float s=0.,foam=0.;for(int i=0;i<${NI};i++){float e=distance(p,isl[i].xy)-isl[i].z;s=max(s,1.-smoothstep(-6.,26.,e));foam=max(foam,(1.-smoothstep(0.,5.,abs(e+1.+sin(t*.8+ns(p*.12)*7.)*2.)))*step(.52,ns(p*.7+t*.2)));}
+  float wy=wp.y/max(1.,calm*1.25);vec3 c=mix(deep,shoal,s*.85+clamp(wy*.16,-.1,.22));c=mix(c,sky,fr*.62);
+  float sp=pow(max(dot(reflect(-sunDir,n),v),0.),90.);c+=sunC*(sp*.9+step(.986,ns(p*1.7+t*.7)*(.9+wy*.14))*.35*near);
+  c=mix(c,vec3(.95,.99,1.)*(.35+.65*sunC.r),max(foam*.85,step(.88,ns(p*.35+t*.12)+wy*.17)*.5*near));
+  if(!gl_FrontFacing)c=deep*1.2;
+  gl_FragColor=vec4(mix(c,sky,smoothstep(fogR.x,fogR.y,D)),mix(.93-.2*s,1.,max(fr,smoothstep(50.,150.,D))));}`
+}));
+sea.frustumCulled = false; sea.renderOrder = 5; scene.add(sea);
+
+/* ---------- sky ---------- */
+const skyU = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sunDir: seaU.sunDir, sunC: seaU.sunC, night: { value: 0 } };
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1300, 24, 16), new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform vec3 top,hor,sunDir,sunC;uniform float night;varying vec3 d;void main(){vec3 v=normalize(d);vec3 c=mix(hor,top,smoothstep(0.,.55,v.y));
+  vec3 r=normalize(cross(sunDir,vec3(0.,1.,.01))),u=cross(r,sunDir);float a=max(abs(dot(v,r)),abs(dot(v,u))),f=step(0.,dot(v,sunDir));c=mix(c,vec3(1.,.97,.82),f*step(a,.045));c+=sunC*f*pow(max(dot(v,sunDir),0.),14.)*.22;
+  float m=max(abs(dot(v,r)),abs(dot(v,u)));c=mix(c,vec3(.86,.92,1.),(1.-f)*step(m,.032)*step(.02,night));
+  vec3 q=floor(v*130.);float s=step(.9975,fract(sin(dot(q,vec3(12.9,78.2,37.7)))*43758.5));c+=s*night*step(.02,v.y)*.8;gl_FragColor=vec4(c,1.);}` }));
+sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
+const clouds = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x8a9aa6, transparent: true, opacity: .88, fog: false }), 130);
+{ const m = new THREE.Matrix4(), q = new THREE.Quaternion(); let i = 0; seed = 99; while (i < 130) { const a = rnd() * TAU, d = 180 + rnd() * 620, cx = Math.cos(a) * d, cz = Math.sin(a) * d, y = 95 + rnd() * 50; for (let k = 0; k < 5 && i < 130; k++) m.compose(new V3(cx + (rnd() - .5) * 60, y + rnd() * 7, cz + (rnd() - .5) * 34), q, new V3(26 + rnd() * 34, 6 + rnd() * 6, 16 + rnd() * 20)), clouds.setMatrixAt(i++, m) } clouds.frustumCulled = false; scene.add(clouds) }
+let day = .2; // 0 sunrise, .25 noon, .5 sunset
+const C = h => new THREE.Color(h), PAL = { day: { top: C('#2f9fe0'), hor: C('#c9ecf0'), deep: C('#0c6f93'), shoal: C('#35cdbf'), sun: C('#fff3d8') }, dusk: { top: C('#3d5aa8'), hor: C('#ffb27a'), deep: C('#12566f'), shoal: C('#3aa7a2'), sun: C('#ffb066') }, night: { top: C('#071430'), hor: C('#1d3c5c'), deep: C('#072a41'), shoal: C('#12606a'), sun: C('#5f7fae') } };
+function light(dt) {
+  day = (day + dt / 540) % 1; const a = day * TAU, e = Math.sin(a), dy = clamp(e * 3.2, 0, 1), ni = clamp(-e * 3.2, 0, 1), mix = (k, o) => o.copy(PAL.dusk[k]).lerp(PAL.day[k], dy).lerp(PAL.night[k], ni);
+  mix('top', skyU.top.value); mix('hor', skyU.hor.value); mix('deep', seaU.deep.value); mix('shoal', seaU.shoal.value); mix('sun', seaU.sunC.value); seaU.sky.value.copy(skyU.hor.value); scene.fog.color.copy(skyU.hor.value); skyU.night.value = ni;
+  seaU.sunDir.value.set(Math.cos(a) * .85, e, .45).normalize(); const up = e >= -.02, s = seaU.sunDir.value;
+  sun.position.copy(sun.target.position).addScaledVector(s, up ? 110 : -110); if (sun.position.y < sun.target.position.y + 25) sun.position.y = sun.target.position.y + 25;
+  sun.color.copy(seaU.sunC.value); sun.intensity = up ? .35 + .65 * dy : .35; hemi.intensity = .44 + .34 * dy - .02 * ni; clouds.material.emissive.copy(skyU.hor.value).multiplyScalar(.5); stormLight(ni); return ni;
+}
+
+/* ---------- islands ---------- */
+const CELL = 1.5, vn = (x, y) => { const h = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s) }, i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return lerp(lerp(h(i, j), h(i + 1, j), u), lerp(h(i, j + 1), h(i + 1, j + 1), u), v) };
+const NAMES = ['Harbour Rest', 'Gullwatch', 'Cinder Maw', 'The Molars', 'Parrot Cay', 'Frostbit Holm', 'Old Tom’s Elbow', 'Mangrove Sink', 'Ember Shelf', 'Lost Biscuit', 'Whitecap Rock', 'Turtle Nap', 'Hangman’s Thumb'];
+const trees = [];
+function genIsland(id, x, z, R, kind) {
+  const n = Math.ceil((R + 14) * 2 / CELL), I = { id, x, z, R, n, kind, name: NAMES[id], h: new Int8Array(n * n), k: new Uint8Array(n * n), seen: id === 0 }, sd = id * 37.3 + 5;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const px = (i + .5 - n / 2) * CELL, pz = (j + .5 - n / 2) * CELL, d = Math.hypot(px, pz) / R, a = vn(px * .035 + sd, pz * .035) * .65 + vn(px * .09, pz * .09 + sd) * .35; let e = 1 - d * (1.22 - a * .5);
+    let h = e * (kind === 'harbour' ? 7 : kind === 'rock' ? 26 : 15) * (e > 0 ? .45 + a * .95 : 1) + (e > .25 ? (a - .45) * 9 * (kind === 'rock' ? 1.6 : 1) : 0);
+    if (kind === 'fire') { const q = 1 - d * 1.9; h = e * 9 + Math.max(0, q) * 24; if (d < .13) h = 17 }
+    let v = Math.round(clamp(h, -5, 34)), t = v <= 1 ? 11 : v > 10 || kind === 'rock' && v > 6 ? 12 : 10;
+    if (kind === 'fire') t = v <= 1 ? 18 : v > 4 ? (d < .13 ? 19 : 18) : 10; if (kind === 'snow' && v > 1) t = v > 12 ? 12 : 14; I.h[j * n + i] = v; I.k[j * n + i] = t
+  }
+  const at = (px, pz, w, l, hh, k) => { const i0 = Math.round(px / CELL + n / 2), j0 = Math.round(pz / CELL + n / 2); for (let j = j0; j < j0 + l; j++) for (let i = i0; i < i0 + w; i++) if (i >= 0 && j >= 0 && i < n && j < n) { I.h[j * n + i] = hh; I.k[j * n + i] = k } };
+  if (kind === 'harbour') {
+    at(-16, -14, 22, 30, 3, 10); at(-4, 8, 5, 34, 2, 0); at(-13, R - 6, 14, 4, 2, 0); at(-21, -12, 4, 4, 17, 21); at(-20.2, -11.2, 3, 3, 19, 22); at(8, -9, 6, 5, 8, 20); at(9, 2, 5, 5, 7, 20); at(-16, 5, 5, 4, 7, 20);
+  }
+  const b = bucket(), g = bucket(), o = [x - n / 2 * CELL, z - n / 2 * CELL], H_ = (i, j) => i < 0 || j < 0 || i >= n || j >= n ? -6 : I.h[j * n + i];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const h = H_(i, j); if (h < -5) continue; const k = I.k[j * n + i], X = o[0] + i * CELL, Z = o[1] + j * CELL, E = X + CELL, F = Z + CELL, s = .93 + vn(i * 3.1, j * 3.1) * .1, c = [s, s, s];
+    const tt = k === 19 ? 18 : k === 20 ? 17 : k === 21 ? 0 : k === 22 ? 8 : k, tc = k === 0 ? RGB[0].map(q => q * s) : k === 22 ? [1, .85, .4] : c;
+    poly(k === 22 || k === 19 ? g : b, [[X, h, F], [E, h, F], [E, h, Z], [X, h, Z]], tt, k === 19 ? [1.4, .9, .5] : tc, X + .7, h - 1, Z + .7);
+    for (const [a, e, A, Bq] of [[1, 0, [E, F], [E, Z]], [-1, 0, [X, Z], [X, F]], [0, 1, [X, F], [E, F]], [0, -1, [E, Z], [X, Z]]]) {
+      const lo = H_(i + a, j + e); for (let y = Math.max(lo, -5); y < h; y++) {
+        const top = y === h - 1; let st = k === 10 ? (top ? 13 : y < 1 ? 11 : 12) : k === 14 ? (top ? 14 : 12) : k === 19 ? 18 : k === 20 ? 0 : k === 21 || k === 22 ? 16 : k, sc = k === 0 ? RGB[1] : k === 20 ? (y > h - 2 ? [.75, .3, .25] : [.95, .86, .7]) : k === 21 ? ((y >> 2) % 2 ? RGB[3] : RGB[5]) : k === 22 ? [1, .85, .4] : c;
+        const dk = y < 0 ? .7 : k === 10 || k === 11 ? .92 : 1; poly(k === 22 ? g : b, [[A[0], y, A[1]], [Bq[0], y, Bq[1]], [Bq[0], y + 1, Bq[1]], [A[0], y + 1, A[1]]], st, [sc[0] * dk, sc[1] * dk, sc[2] * dk], X + .75, y + .5, Z + .75)
+      }
+    }
+    if (k === 10 || k === 11 && kind !== 'fire' && h >= 1 || k === 14) { const q = vn(i * 7.7 + sd, j * 9.1); if (q > (k === 11 ? .955 : .93) && h > 0 && h < 12 && trees.length < 420) trees.push({ x: X + .75, y: h, z: Z + .75, s: .8 + vn(i, j) * .6, r: q * 80, pine: k === 14, gone: 0 }) }
+  }
+  const m = new THREE.Mesh(geo(b), M.solid); m.receiveShadow = true; scene.add(m); if (g.p.length) scene.add(new THREE.Mesh(geo(g), M.glow)); islands.push(I); seaU.isl.value[id].set(x, z, R * .86);
+}
+{
+  genIsland(0, 0, 0, 46, 'harbour'); const spots = [[-210, 190, 44, 'green'], [190, 260, 52, 'fire'], [330, 40, 40, 'rock'], [-330, -30, 46, 'green'], [-250, -300, 50, 'snow'], [120, -260, 46, 'green'], [-60, 420, 40, 'green'], [420, -300, 54, 'fire'], [10, -500, 38, 'green'], [-520, 250, 42, 'rock'], [430, 420, 44, 'green'], [-560, -230, 46, 'rock']];
+  spots.forEach((s, i) => genIsland(i + 1, ...s));
+}
+const islandAt = (x, z, pad = 0) => islands.find(I => Math.hypot(x - I.x, z - I.z) < I.R + 16 + pad);
+function ground(x, z) { const I = islandAt(x, z); if (!I) return -9; const i = Math.floor((x - I.x) / CELL + I.n / 2), j = Math.floor((z - I.z) / CELL + I.n / 2); return i < 0 || j < 0 || i >= I.n || j >= I.n ? -9 : I.h[j * I.n + i] }
+const treeMesh = (pine => { const list = trees.filter(t => t.pine === pine), b = bucket(); if (pine) { box(b, -.2, 0, -.2, .2, 2, .2, 1, RGB[1]);[[1.5, 1.2], [1.15, 2.3], [.75, 3.4], [.35, 4.4]].forEach(([r, y]) => box(b, -r, y, -r, r, y + 1, r, 15, [.6, .85, .85])) } else { box(b, -.22, 0, -.22, .22, 1.6, .22, 1, RGB[0]); box(b, -.1, 1.6, -.2, .32, 3.2, .22, 1, RGB[0]); box(b, .08, 3.2, -.18, .48, 4.6, .22, 1, RGB[0]); box(b, -.5, 4.5, -.8, 1.1, 5, .8, 15, WHITE); for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = .3 + a * 1.5, Z = c * 1.5; box(b, X - (a ? .75 : .35), 4.5, Z - (c ? .75 : .35), X + (a ? .75 : .35), 4.8, Z + (c ? .75 : .35), 15, WHITE); box(b, X + a * .95 - .35, 4, Z + c * .95 - .35, X + a * .95 + .35, 4.5, Z + c * .95 + .35, 15, WHITE) } box(b, .5, 4.1, .2, .85, 4.45, .55, 16, RGB[1]) } const m = new THREE.InstancedMesh(geo(b), M.solid, Math.max(1, list.length)); m.frustumCulled = false; m.castShadow = true; list.forEach((t, i) => { t.i = i; t.m = m; setTree(t) }); scene.add(m) });
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new V3(), _s = new V3(), Y = new V3(0, 1, 0);
+const setTree = t => { t.m.setMatrixAt(t.i, _m.compose(_v.set(t.x, t.y, t.z), _q.setFromAxisAngle(Y, t.r), _s.setScalar(t.gone ? 0 : t.s))); t.m.instanceMatrix.needsUpdate = true };
+treeMesh(false); treeMesh(true);
+
+/* ---------- particles: every splash, splinter and puff is a little cube ---------- */
+const PN = 700, parts = [...Array(PN)].map(() => ({ l: 0 })), pMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ emissive: 0x444444 }), PN); pMesh.frustumCulled = false; let pi = 0; scene.add(pMesh);
+{ const c = new THREE.Color(1, 1, 1); for (let i = 0; i < PN; i++) pMesh.setColorAt(i, c) }
+const _c = new THREE.Color();
+function puff(x, y, z, vx, vy, vz, s, l, col, g = 9, grow = 0) { const i = pi = (pi + 1) % PN; Object.assign(parts[i], { x, y, z, vx, vy, vz, s, l, L: l, g, grow, r: Math.random() * 6 }); pMesh.setColorAt(i, _c.setRGB(...col)); pMesh.instanceColor.needsUpdate = true }
+const rr = a => (Math.random() - .5) * 2 * a, splash = (x, z, n = 14, p = 1) => { const y = waveH(x, z); for (let i = 0; i < n; i++)puff(x + rr(.5), y, z + rr(.5), rr(2.4 * p), 4 + Math.random() * 7 * p, rr(2.4 * p), .22 + Math.random() * .3, 1.3, [.93, 1, 1], 13) };
+function stepParts(dt) { for (let i = 0; i < PN; i++) { const p = parts[i]; if (p.l <= 0) { if (!p.z0) { pMesh.setMatrixAt(i, _m.makeScale(0, 0, 0)); p.z0 = 1 } continue } p.z0 = 0; p.l -= dt; p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.g > 5 && p.y < -1) p.l = Math.min(p.l, .1); p.s += p.grow * dt; const k = p.s * clamp(p.l / p.L * 2.5, 0, 1); pMesh.setMatrixAt(i, _m.compose(_v.set(p.x, p.y, p.z), _q.setFromEuler(_e.set(p.r + p.l * 2, p.r, 0)), _s.setScalar(k))) } pMesh.instanceMatrix.needsUpdate = true }
+
+/* ---------- sound ---------- */
+let AC = null, master, muted = false, noiseBuf;
+function initSound() { if (AC) { AC.state === 'suspended' && AC.resume(); return } try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = muted ? 0 : .5; master.connect(AC.destination); noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++)d[i] = Math.random() * 2 - 1; const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(), l = AC.createOscillator(), lg = AC.createGain(); s.buffer = noiseBuf; s.loop = true; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = .12; l.frequency.value = .13; lg.gain.value = .05; l.connect(lg); lg.connect(g.gain); s.connect(f); f.connect(g); g.connect(master); s.start(); l.start() } catch (e) { AC = null } }
+function noise(f0, f1, len, vol, type = 'lowpass') { if (!AC) return; const t = AC.currentTime, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = noiseBuf; f.type = type; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + len) }
+function tone(a, b, len, vol, type = 'sine', at = 0) { if (!AC) return; const t = AC.currentTime + at, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g); g.connect(master); o.start(t); o.stop(t + len) }
+const far = p => clamp(1 - p.distanceTo(cam.position) / 240, 0, 1) ** 2;
+const SFX = { boom: v => { noise(1400, 60, .9, .9 * v); tone(120, 32, .5, .9 * v) }, crack: v => { noise(2600, 300, .28, .7 * v); tone(210, 70, .14, .4 * v, 'square') }, splash: v => noise(1800, 350, .6, .3 * v), place: () => { tone(260, 170, .07, .3, 'square'); noise(1800, 700, .06, .2) }, erase: () => noise(900, 250, .12, .4), dig: () => noise(700, 200, .16, .5), coin: () => [880, 1175, 1568].forEach((f, i) => tone(f, f, .22, .2, 'triangle', i * .07)), hammer: () => { tone(420, 260, .06, .35, 'square'); noise(2400, 900, .05, .3) }, horn: () => { tone(110, 104, 1, .35, 'sawtooth'); tone(165, 156, 1, .22, 'sawtooth') } };
+
+/* ---------- ships ---------- */
+class Ship {
+  constructor(design, foe) {
+    this.des = design; this.foe = foe || null; this.g = new THREE.Group(); this.g.rotation.order = 'YXZ'; this.mesh = {}; for (const k of ['solid', 'glow', 'glass', 'sail']) { const m = this.mesh[k] = new THREE.Mesh(new THREE.BufferGeometry(), M[k]); m.position.set(-W / 2, 0, -L / 2); m.castShadow = k === 'solid' || k === 'sail'; m.receiveShadow = true; this.g.add(m) }
+    this.tex = new THREE.DataTexture(new Uint8Array(W * L * 4), W, L, THREE.RGBAFormat); this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter; this.yMax = H; this.crew = figure(foe ? 1 : 0); this.g.add(this.crew); scene.add(this.g); this.x = 0; this.z = 0; this.h = 0; this.reset();
+  }
+  reset() { this.t = this.des.t.slice(); this.r = this.des.r; this.c = this.des.c; this.dm = new Float32Array(N); this.v = 0; this.rud = 0; this.set = 0; this.sinkT = 0; this.dead = false; this.roll = this.pitch = 0; this.slosh = 0; this.cool = new Map(); this.refresh(); this.draft = this.hy.floats ? this.hy.draft : 1; this.full = this.hy; this.lvl = clamp(Math.ceil(this.draft), 1, HL); this.air0 = this.air = airAt(this.t, this.lvl) }
+  refresh() { this.hy = hydro(this.t); if (this.lvl && !this.yard) this.air = airAt(this.t, this.lvl); this.tex.image.data.set(this.hy.col); this.tex.needsUpdate = true; this.dirty = true; const h = this.hy.helm; if (h >= 0) { this.helm = { x: h % W, y: h / (W * L) | 0, z: (h % (W * L)) / W | 0, r: this.r[h] }; const d = DIR[this.helm.r]; this.crew.visible = true; this.crew.position.set(this.helm.x + .5 - W / 2 - d[0] * .85, this.helm.y, this.helm.z + .5 - L / 2 - d[1] * .85); this.crew.rotation.y = this.helm.r * Math.PI / 2 } else this.crew.visible = false }
+  remesh() { this.dirty = false; const m = meshShip(this, this.yard ? 1 : this.set, this.yMax); for (const k in m) { this.mesh[k].geometry.dispose(); this.mesh[k].geometry = geo(m[k]); this.mesh[k].visible = m[k].p.length > 0 } }
+  setSail(s) { s = clamp(s, 0, 1); if (s !== this.set) { this.set = s; this.dirty = true } }
+  toL(v) { return this.g.worldToLocal(v).add(_s.set(W / 2, 0, L / 2)) }
+  toW(v) { return v.sub(_s.set(W / 2, 0, L / 2)).applyMatrix4(this.g.matrixWorld) }
+  cell(v) { const x = Math.floor(v.x), y = Math.floor(v.y), z = Math.floor(v.z); return inB(x, y, z) ? ix(x, y, z) : -1 }
+  guns() { return this.hy.guns }
+  hit(i, pow, at) { // damage a cell and its neighbours, then drop whatever is no longer attached
+    if (this === me) pow /= 1 + .2 * up('hull');
+    const A = W * L, y = i / A | 0, j = i % A, x = j % W, z = j / W | 0, gone = []; const hurt = (a, b, c, p) => { if (!inB(a, b, c)) return; const q = ix(a, b, c), k = this.t[q]; if (!k || k === T.helm) return; this.dm[q] += p * (.75 + Math.random() * .5); if (this.dm[q] >= B[k].hp) { gone.push([q, k, this.c[q]]); this.t[q] = 0; this.dm[q] = 0 } };
+    hurt(x, y, z, pow * 1.4); for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) hurt(x + a, y + b, z + c, pow * .62);
+    if (gone.length) this.loose(gone); this.chips(gone, at); if (gone.length) this.refresh(); return gone.length
+  }
+  loose(gone) {
+    const lab = new Int32Array(N), st = [], A = W * L; let best = 0, bl = 0, l = 0; for (let s = 0; s < N; s++) { if (!this.t[s] || lab[s]) continue; l++; let n = 0; lab[s] = l; st.push(s); while (st.length) { const i = st.pop(); n++; const y = i / A | 0, j = i % A, x = j % W, z = j / W | 0; for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { if (!inB(x + a, y + b, z + c)) continue; const q = ix(x + a, y + b, z + c); if (this.t[q] && !lab[q]) { lab[q] = l; st.push(q) } } } if (n > best) { best = n; bl = l } }
+    for (let i = 0; i < N; i++) if (this.t[i] && lab[i] !== bl && this.t[i] !== T.helm) { gone.push([i, this.t[i], this.c[i]]); this.t[i] = 0 }
+  }
+  chips(gone, at) { let n = 0; for (const [q, k, c] of gone) { if (n++ > 45) break; const A = W * L, p = this.toW(new V3(q % A % W + .5, (q / A | 0) + .5, (q % A / W | 0) + .5)), col = B[k].tint ? RGB[c] : k === T.iron ? IRON : RGB[0]; puff(p.x, p.y, p.z, rr(5), 2 + Math.random() * 6, rr(5), .6, 2.4, col, 12); if (n < 12) puff(p.x, p.y, p.z, rr(7), 3 + Math.random() * 6, rr(7), .25, 1.4, col, 12) } if (at) for (let i = 0; i < 5; i++)puff(at.x, at.y, at.z, rr(2), rr(2) + 1, rr(2), .5, .7, [.5, .48, .46], -1, 1) }
+  broken() { const a = []; for (let i = 0; i < N; i++) if (this.des.t[i] && !this.t[i]) a.push(i); return a }
+  leaks() { let n = 0; const lim = Math.ceil(this.draft) * W * L; for (let i = 0; i < lim && i < N; i++) if (this.des.t[i] && B[this.des.t[i]].tight && !this.t[i]) n++; return n }
+  repair() { const A = W * L; for (let i = 0; i < N; i++) if (this.des.t[i] && !this.t[i]) { const y = i / A | 0, j = i % A, x = j % W, z = j / W | 0; if (![[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].some(n => inB(x + n[0], y + n[1], z + n[2]) && this.t[ix(x + n[0], y + n[1], z + n[2])])) continue; this.t[i] = this.des.t[i]; this.dm[i] = 0; this.refresh(); return new V3(x + .5, y + .5, z + .5) } return null }
+  step(dt) {
+    const hy = this.hy, wr = wind.rel(this.h), whole = hy.hull / Math.max(1, this.full.hull), flood = this.flood = !this.yard && (!hy.floats || whole < .58 || (this.air0 > 8 && this.air < this.air0 * .6));
+    const drv = hy.sails * .5 * this.set * wr + hy.eng * 8 * (this.set > 0 ? 1 : 0), top = this.anchor ? 0 : (drv > 0 ? Math.min(19, 1.5 + 5.2 * Math.sqrt(drv / hy.front)) : 0) * (this.slow || 1) * (this === me ? 1 + .08 * up('sail') : 1);
+    this.v += (top - this.v) * dt * (this.anchor ? .9 : top > this.v ? .3 : .22); this.h += this.rud * hy.turn * (this === me ? 1 + .15 * up('turn') : 1) * (.3 + .7 * clamp(this.v / 7, 0, 1)) * dt * (this.anchor && this.v < 1 ? .25 : 1);
+    this.x += Math.sin(this.h) * this.v * dt; this.z += Math.cos(this.h) * this.v * dt;
+    // flooding: draft creeps toward what the hull can now support
+    if (flood) { if (this.draft < 14) this.draft += dt * Math.min(this.foe ? .3 : .15, .05 + .022 * this.leaks()) * (this === me ? 1 - .2 * up('pump') : 1) * (this.draft > this.full.rim ? 4 : 1); if (this.draft > this.full.rim + 2.5) this.dead = true } else this.draft += clamp(hy.draft - this.draft, -dt * .6, dt * .12);
+    const s = Math.sin(this.h), c = Math.cos(this.h), l = hy.len * .42, w = hy.wid * .5, f = waveH(this.x + s * l, this.z + c * l), a = waveH(this.x - s * l, this.z - c * l), p = waveH(this.x + c * w, this.z - s * w), q = waveH(this.x - c * w, this.z + s * w);
+    const big = clamp(hy.mass / 500, 0, .6), k = Math.min(1, dt * 2.2), over = Math.max(0, this.draft - this.full.rim);
+    this.pitch = lerp(this.pitch, -Math.atan2(f - a, l * 2) * (1 - big * .5) + clamp(hy.floats ? hy.lz * .018 : .05, -.2, .2) + over * .12, k); this.roll = lerp(this.roll, Math.atan2(p - q, w * 2) * (.7 - big * .6) + clamp(-hy.lx * .09, -.35, .35) + this.rud * this.v * .006 + over * .05, k);
+    const y = (f + a + p + q) / 4 * (1 - big * .4) - this.draft; this.y = y; this.pose(y);
+    if (this.v > 2.5 && Math.random() < dt * this.v * 2.2 && this.g.visible) { const e = Math.random() < .5 ? 1 : -1, t = Math.random(), o = t < .5 ? l * 1.15 : -l * 1.1, ww = t < .5 ? .6 : w * .7, X = this.x + s * o + c * e * ww, Z = this.z + c * o - s * e * ww; puff(X, waveH(X, Z) + .05, Z, c * e * (1 + Math.random()), t < .5 ? 1.5 : .1, -s * e * (1 + Math.random()), .35 + Math.random() * .4, 1.8, [.9, 1, 1], t < .5 ? 4 : .12, .25) }
+    if (hy.eng && this.set > 0 && Math.random() < dt * 9 && this.g.visible) { const i = this.t.indexOf(T.engine), A = W * L; if (i >= 0) { const p = this.toW(new V3(i % A % W + .5, (i / A | 0) + 1.6, (i % A / W | 0) + .5)); puff(p.x, p.y + this.full.rim, p.z, rr(.5), 2.6, rr(.5), .5, 2.6, [.4, .4, .42], -.6, .7) } }
+    // running aground
+    for (const [o, e] of [[l * 1.1, 0], [0, w], [0, -w], [-l * 1.1, 0]]) { const X = this.x + s * o + c * e, Z = this.z + c * o - s * e, gd = ground(X, Z); if (!this.dead && gd > -8 && gd > -this.draft + .4) { const I = islandAt(X, Z), dx = this.x - I.x, dz = this.z - I.z, d = Math.hypot(dx, dz) || 1; this.x += dx / d * dt * (3 + this.v); this.z += dz / d * dt * (3 + this.v); const mine = this === me; if (this.v > (mine ? 3.5 : 6) && clock > (this.agT || 0)) { this.agT = clock + 1.2; this.crash({ x: X, z: Z }, mine ? (this.v - 2) / 1.7 : 1, this.v); if (mine) { shake = .7; toast(this.v > 6 ? 'Ran aground hard! Hold R to patch the hull.' : 'Ran aground. Check the hull.') } this.v *= .3 } this.v *= Math.max(0, 1 - dt * 4) } }
+    const R = Math.hypot(this.x, this.z); if (R > WORLD) { this.x *= WORLD / R; this.z *= WORLD / R }
+  }
+  crash(p, n, speed) { // break the n hull blocks closest to a world point; hard knocks land below the waterline
+    const l = this.toL(new V3(p.x, 0, p.z)), ty = this.draft + (speed > 5.5 ? -.6 : .6), A = W * L; n = clamp(Math.round(n), 1, 6);
+    for (; n > 0; n--) { let best = -1, bd = 1e9; for (let i = 0; i < 6 * A; i++) { if (!this.t[i] || !B[this.t[i]].tight) continue; const j = i % A, d = (j % W + .5 - l.x) ** 2 + ((i / A | 0) + .5 - ty) ** 2 * 1.5 + ((j / W | 0) + .5 - l.z) ** 2; if (d < bd) { bd = d; best = i } } if (best < 0) break; this.hit(best, 1.1, n === 1 ? new V3(p.x, 1, p.z) : null) } SFX.crack(far(this.g.position))
+  }
+  pose(y) { this.g.position.set(this.x, y, this.z); this.g.rotation.set(this.pitch, this.h, this.roll); this.g.updateMatrixWorld(true) }
+  gunPos(i) { const A = W * L; return { l: new V3(i % A % W + .5, (i / A | 0) + .55, (i % A / W | 0) + .5), a: this.h + this.r[i] * Math.PI / 2 } }
+  ready(i) { return (this.cool.get(i) || 0) <= clock }
+  fire(i, dir, err = 0) { // dir: world unit vector
+    const p = this.gunPos(i), w = this.toW(p.l.clone().add(_v.set(Math.sin(this.r[i] * Math.PI / 2) * 1.5, 0, Math.cos(this.r[i] * Math.PI / 2) * 1.5))), long = this.t[i] === T.long, sp = long ? 72 : 56, d = dir.clone(); d.x += rr(err); d.y += rr(err * .7); d.z += rr(err); d.normalize();
+    balls.push({ p: w, v: d.multiplyScalar(sp), o: this, pow: (long ? 1.7 : 1.05) * (this === me ? 1 + .18 * up('shot') : 1), l: 7 }); this.cool.set(i, clock + (this.foe ? 7 + Math.random() * 2 : (long ? 5.5 : 4) * (1 - .14 * up('load')))); SFX.boom(far(w)); for (let k = 0; k < 8; k++)puff(w.x, w.y, w.z, dir.x * (3 + Math.random() * 7) + rr(1), dir.y * 4 + rr(1) + .6, dir.z * (3 + Math.random() * 7) + rr(1), .45, 1.1 + Math.random() * .6, [.86, .85, .82], -.5, 1.1); this.roll += (this.r[i] === 1 ? 1 : this.r[i] === 3 ? -1 : 0) * .012
+  }
+  aimDir(i, tgt, sp) { const p = this.gunPos(i), w = this.toW(p.l.clone()), dx = tgt.x - w.x, dz = tgt.z - w.z, d = Math.hypot(dx, dz), h = tgt.y - w.y, off = angd(Math.atan2(dx, dz), p.a), q = sp ** 4 - G * (G * d * d + 2 * h * sp * sp), el = clamp(q < 0 ? .7 : Math.atan((sp * sp - Math.sqrt(q)) / (G * Math.max(1, d))), -.4, .7), a = p.a + clamp(off, -.62, .62); return { off, d, reach: q >= 0, dir: new V3(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)) } }
+  free() { scene.remove(this.g); for (const k in this.mesh) this.mesh[k].geometry.dispose(); this.tex.dispose() }
+}
+function figure(bone, coat_) { const b = bucket(), sk = bone ? [.93, .92, .84] : [.9, .68, .5], coat = coat_ || (bone ? RGB[4] : RGB[10]), hat = RGB[4]; box(b, -.22, 0, -.12, -.03, .6, .12, 16, RGB[1]); box(b, .03, 0, -.12, .22, .6, .12, 16, RGB[1]); box(b, -.27, .6, -.16, .27, 1.22, .16, 16, coat); box(b, -.08, .62, .1, .08, 1.2, .18, 16, RGB[3]); box(b, -.42, .95, 0, -.27, 1.15, .7, 16, coat); box(b, .27, .95, 0, .42, 1.15, .7, 16, coat); box(b, -.2, 1.22, -.2, .2, 1.62, .2, 16, sk); box(b, -.215, 1.26, -.215, .215, 1.62, .02, 16, bone ? sk : RGB[1]); box(b, -.12, 1.4, .19, -.04, 1.48, .22, 16, RGB[4]); box(b, .04, 1.4, .19, .12, 1.48, .22, 16, RGB[4]); box(b, -.38, 1.6, -.24, .38, 1.7, .24, 16, hat); box(b, -.2, 1.7, -.16, .2, 1.9, .16, 16, bone ? RGB[5] : hat); const m = new THREE.Mesh(geo(b), M.solid); m.castShadow = true; return m }
+
+const wind = { a: .6, rel(h) { return .5 + .5 * Math.max(0, .35 + .75 * Math.cos(angd(this.a, h))) / 1.1 } };
+let clock = 0, me, foes = [], balls = [], crates = [], marks = [];
+const ballGeo = new THREE.BoxGeometry(.4, .4, .4), ballMesh = new THREE.InstancedMesh(ballGeo, new THREE.MeshLambertMaterial({ color: 0x26262c }), 90); ballMesh.frustumCulled = false; scene.add(ballMesh);
+const crateGeo = (() => { const b = bucket(); box(b, -.6, -.45, -.5, .6, .45, .5, 6, WHITE); box(b, -.64, -.1, -.54, .64, .1, .54, 16, RGB[7]); return geo(b) })();
+const markGeo = (() => { const b = bucket(); box(b, -1.6, .03, -.3, 1.6, .1, .3, 16, RGB[5]); box(b, -.3, .03, -1.6, .3, .1, 1.6, 16, RGB[5]); box(b, 1.5, 0, 1.5, 1.6, 2.2, 1.6, 1, RGB[1]); box(b, 1.6, 1.5, 1.52, 2.6, 2.2, 1.58, 5, RGB[5]); return geo(b) })();
+
+function stepBalls(dt) {
+  const all = [me, ...foes];
+  for (const b of balls) {
+    for (let s = 0; s < 3 && b.l > 0; s++) {
+      const e = dt / 3; b.v.y -= G * e; b.p.addScaledVector(b.v, e); b.l -= e;
+      for (const S of all) { if (S === b.o || S.gone || (S.foe && b.o.foe)) continue; const dx = b.p.x - S.x, dz = b.p.z - S.z; if (dx * dx + dz * dz > 330) continue; const i = S.cell(S.toL(_v2.copy(b.p))); if (i < 0 || !S.t[i]) continue; const k = S.t[i]; if (k === T.sail || k === T.flag) { if (b.last !== i) { S.hit(i, .5, null); b.last = i } continue } SFX.crack(far(b.p)); S.hit(i, b.pow * (S === me ? .8 : S.foe === 'dread' ? .7 : .85), b.p); if (S === me) shake = .5; else S.angry = clock + 40; b.l = 0; break }
+      if (b.l > 0 && b.p.y < waveH(b.p.x, b.p.z)) { splash(b.p.x, b.p.z, 12); SFX.splash(far(b.p)); b.l = 0 } else if (b.l > 0 && b.p.y < ground(b.p.x, b.p.z)) { for (let i = 0; i < 10; i++)puff(b.p.x, b.p.y + .5, b.p.z, rr(4), 4 + Math.random() * 4, rr(4), .35, 1.2, [.7, .6, .42], 14); b.l = 0 }
+    }
+  }
+  balls = balls.filter(b => b.l > 0); let i = 0; for (; i < balls.length && i < 90; i++)ballMesh.setMatrixAt(i, _m.makeTranslation(balls[i].p.x, balls[i].p.y, balls[i].p.z)); ballMesh.count = i; ballMesh.instanceMatrix.needsUpdate = true
+}
+const _v2 = new V3(); let shake = 0;
+
+/* ---------- enemies ---------- */
+const FOE = { trader: { n: 'Trader', loot: 5, val: [40, 70], err: 1, slow: .62 }, raider: { n: 'Bone raider', loot: 3, val: [50, 90], err: .042, slow: .72 }, marauder: { n: 'Marauder', loot: 4, val: [80, 140], err: .036, slow: .72 }, dread: { n: 'The Dread Tide', loot: 7, val: [170, 280], err: .032, slow: .75 } };
+function spawnFoe(kind) { const S = new Ship(FOES[kind](), kind); S.slow = FOE[kind].slow; placeFoe(S); foes.push(S); return S }
+function placeFoe(S) { for (let k = 0; k < 60; k++) { const a = Math.random() * TAU, d = S.foe === 'dread' ? 480 + Math.random() * 200 : S.foe === 'raider' || S.foe === 'trader' ? 210 + Math.random() * 260 : 300 + Math.random() * 350; S.x = Math.cos(a) * d; S.z = Math.sin(a) * d; if (!islandAt(S.x, S.z, 18) && Math.hypot(S.x - me.x, S.z - me.z) > 220) break } S.h = Math.random() * TAU; S.way = null; S.setSail(1); S.gone = false; S.g.visible = true }
+function stepFoe(S, dt) {
+  if (S.gone) { if (clock > S.back) { S.reset(); placeFoe(S) } return }
+  const dx = me.x - S.x, dz = me.z - S.z, d = Math.hypot(dx, dz), safe = Math.hypot(me.x, me.z) < 125 || built('tower') && nearIsle() || me.dead || mode !== 'sea', see = S.foe === 'raider' ? 150 : 185, hunt = !safe && S.tok && (d < see || S.angry > clock && d < 300), run = S.foe === 'trader' ? S.angry > clock : S.flee; S.slow = FOE[S.foe].slow * (run ? 1.08 : 1); let want;
+  if (run || S.shy) { S.hunt = 0; want = Math.atan2(-dx, -dz); S.setSail(run ? 1 : .67) }
+  else if (hunt) { const to = Math.atan2(dx, dz); if (!S.hunt) { S.hunt = 1; toast(FOE[S.foe].n + ' has spotted you'); SFX.horn() } S.side = S.side || (angd(to, S.h) > 0 ? 1 : -1); want = d > 60 ? to : to - S.side * (d < 28 ? 2 : 1.5); if (d > 95) S.side = 0; S.setSail(d < 45 ? .67 : 1) }
+  else { S.hunt = 0; if (!S.way || Math.hypot(S.way[0] - S.x, S.way[1] - S.z) < 40) { const a = Math.random() * TAU, r = 180 + Math.random() * 460; S.way = [Math.cos(a) * r, Math.sin(a) * r] } want = Math.atan2(S.way[0] - S.x, S.way[1] - S.z); S.setSail(.67) }
+  for (const I of islands) { const ix_ = I.x - S.x, iz = I.z - S.z, q = Math.hypot(ix_, iz), keep = I.R + (I.id ? 24 : 70); if (q < keep + 45) { const a = Math.atan2(ix_, iz), o = angd(want, a), lim = q < keep ? 2 : 1.25; if (Math.abs(o) < lim) want = a + (o >= 0 ? lim : -lim) } }
+  S.rud = lerp(S.rud, clamp(angd(want, S.h) * 1.6, -1, 1), Math.min(1, dt * 2)); S.step(dt);
+  if ((S.rep = (S.rep ?? 5) - dt) < 0) { S.rep = S.foe === 'raider' ? 7 : 4; if (S.draft < S.full.rim && !S.flee) S.repair() }
+  if ((hunt || S.flee && !safe) && d < 115 && !S.dead && S.draft < S.full.rim) for (const i of S.guns()) { if (!S.ready(i) || Math.random() > dt * 2.2) continue; const lead = d / 56, tgt = _v2.set(me.x + Math.sin(me.h) * me.v * lead + rr(3), me.y + me.draft + .6 + Math.random() * 1.8, me.z + Math.cos(me.h) * me.v * lead + rr(3)), a = S.aimDir(i, tgt, S.t[i] === T.long ? 72 : 56); if (Math.abs(a.off) < .5 && a.reach) S.fire(i, a.dir, FOE[S.foe].err) }
+  if (d < 36 && !S.dead && !me.dead) collide(S, dt);
+  if (S.dead && !S.gone) { S.gone = true; S.g.visible = false; S.back = clock + 90; const f = FOE[S.foe]; for (let i = 0; i < 6; i++)splash(S.x + rr(6), S.z + rr(6), 10, 1.4); for (let i = 0; i < f.loot; i++)dropCrate(S.x + rr(9), S.z + rr(9), Math.round(f.val[0] + Math.random() * (f.val[1] - f.val[0])), S.foe === 'dread' && i === 0 ? 'Dread crown' : 'Plunder'); save.sunk++; onSunk(S); store(); toast(f.n + ' sunk. Sail over the wreckage to loot it.'); SFX.coin() }
+}
+// Hulls touch when an outline point of one is inside the other's footprint
+function touching(A, B) { const s = Math.sin(A.h), c = Math.cos(A.h), bs = Math.sin(B.h), bc = Math.cos(B.h), l = A.hy.len / 2, w = A.hy.wid / 2; for (const [t, e] of [[1, 0], [-1, 0], [.6, 1], [.6, -1], [.2, 1], [.2, -1], [-.2, 1], [-.2, -1], [-.6, 1], [-.6, -1]]) { const x = A.x + s * l * t + c * w * e, z = A.z + c * l * t - s * w * e, dx = x - B.x, dz = z - B.z; if (Math.abs(dx * bc - dz * bs) < B.hy.wid / 2 && Math.abs(dx * bs + dz * bc) < B.hy.len / 2) return { x, z, bow: t === 1 } } return null }
+function collide(S, dt) {
+  const a = touching(me, S), b = a ? null : touching(S, me), p = a || b; if (!p) return; const dx = S.x - me.x, dz = S.z - me.z, d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d, mm = me.hy.mass, ms = S.hy.mass, q = ms / (mm + ms);
+  const rx = Math.sin(me.h) * me.v - Math.sin(S.h) * S.v, rz = Math.cos(me.h) * me.v - Math.cos(S.h) * S.v, hard = Math.max(rx * nx + rz * nz, Math.hypot(rx, rz) * .5);
+  me.x -= nx * dt * 10 * q; me.z -= nz * dt * 10 * q; S.x += nx * dt * 10 * (1 - q); S.z += nz * dt * 10 * (1 - q);
+  if (hard > 2 && clock > (S.ramT || 0)) { S.ramT = clock + 1.5; const n = 1 + (hard - 2) / 1.8; // the heavier ship, and the one ramming bow first, come off better
+    me.crash(p, n * q * 2 * (a && a.bow ? .5 : 1) * (1 - .2 * up('ram')), hard); S.crash(p, n * (1 - q) * 2 * (b && b.bow ? .5 : 1) * (1 + .4 * up('ram')), hard); me.v *= .4; S.v *= .4; S.angry = clock + 40; shake = .7; splash(p.x, p.z, 16, 1.2); toast(a && a.bow ? `You rammed ${FOE[S.foe].n === 'The Dread Tide' ? 'the Dread Tide' : 'a ' + FOE[S.foe].n.toLowerCase()}` : 'Collision! Check the hull.') }
+}
+function dropCrate(x, z, val, name) { const m = new THREE.Mesh(crateGeo, M.solid); m.castShadow = true; scene.add(m); crates.push({ x, z, val, name, m, t: clock + 240, r: Math.random() * 6 }) }
+function stepCrates(dt) { for (const c of crates) { const y = waveH(c.x, c.z); c.m.position.set(c.x, y + .15, c.z); c.m.rotation.set(Math.sin(clock + c.r) * .15, c.r, Math.cos(clock * .8 + c.r) * .15); const near = Math.hypot(c.x - me.x, c.z - me.z) < 6 + me.hy.len * .3 || pl.mode === 'land' && Math.hypot(c.x - pl.p.x, c.z - pl.p.z) < 3; if (near && mode === 'sea') { if (c.bottle) { c.t = 0; readBottle(); SFX.coin() } else if (c.planks) { save.planks = Math.min(200, save.planks + c.planks); toast(`+${c.planks} planks`); c.t = 0; SFX.hammer() } else if (stow(c.name, c.val)) c.t = 0; else if (clock > (c.w || 0)) { c.w = clock + 6; toast('Hold is full. Add cargo crates in the shipyard.') } } if (c.t < clock) scene.remove(c.m) } crates = crates.filter(c => c.t > clock) }
+let loot = [];
+const stow = (n, v) => { if (n === 'Storm chest' && loot.length < me.full.hold) jobHit('storm'); if (loot.length >= me.full.hold) return false; loot.push({ n, v }); toast(`${n} stowed, worth ${v} gold`); SFX.coin(); return true };
+function putMark(I, x, z, g, val, dig = 0) { const m = new THREE.Mesh(markGeo, M.solid); m.position.set(x, g, z); scene.add(m); const k = { I, x, z, g, m, dig, val }; marks.push(k); return k }
+function addMark() { for (let k = 0; k < 400; k++) { const I = islands[1 + Math.floor(Math.random() * (NI - 1))]; if (marks.some(m => m.I === I) || save.isle && save.isle.id === I.id) continue; const x = I.x + rr(I.R * .7), z = I.z + rr(I.R * .7), g = ground(x, z), flat = [[2, 0], [-2, 0], [0, 2], [0, -2]].every(([a, b]) => ground(x + a, z + b) === g); if (g < 1 || g > 9 || !flat) continue; return putMark(I, x, z, g, Math.round((90 + Math.hypot(x, z) * .42 + Math.random() * 70) / 5) * 5) } }
+
+/* ---------- player on foot ---------- */
+const pl = { mode: 'helm', p: new V3(), yaw: 0, pitch: -.1, vy: 0, gnd: false, gun: -1, carry: null, zoom: 26 };
+const blockAt = (S, x, y, z) => inB(x, y, z) ? S.t[ix(x, y, z)] : 0;
+function hitShip(S, p, h = 1.65) { for (let y = Math.floor(p.y); y <= Math.floor(p.y + h); y++) for (let z = Math.floor(p.z - .27); z <= Math.floor(p.z + .27); z++) for (let x = Math.floor(p.x - .27); x <= Math.floor(p.x + .27); x++) { const k = blockAt(S, x, y, z); if (!k) continue; const bs = colBoxes(k, S.r[ix(x, y, z)]); if (bs) for (const b of bs) if (p.x + .27 > x + b[0] && p.x - .27 < x + b[3] && p.y + h > y + b[1] && p.y < y + b[4] && p.z + .27 > z + b[2] && p.z - .27 < z + b[5]) return true } return false }
+function deckSpot(S) { const h = S.helm || { x: CX, y: 4, z: 16, r: 0 }, d = DIR[h.r]; for (let up = 0; up < 8; up++) for (const [a, b] of [[-d[0], -d[1]], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [2, 0], [-2, 0], [0, 2]]) { const p = new V3(h.x + a + .5, h.y + up + .02, h.z + b + .5); if (!hitShip(S, p) && hitShip(S, p.clone().setY(p.y - 1.2))) return p } return new V3(h.x + .5, h.y + 2, h.z + .5) }
+const key = {}, tj = { x: 0, y: 0 };
+function walk(dt) {
+  const fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw); let f = (key.KeyW || key.ArrowUp ? 1 : 0) - (key.KeyS || key.ArrowDown ? 1 : 0) + -tj.y, s = (key.KeyD || key.ArrowRight ? 1 : 0) - (key.KeyA || key.ArrowLeft ? 1 : 0) + tj.x; const n = Math.hypot(f, s); if (n > 1) { f /= n; s /= n }
+  const sp = pl.carry ? 3.8 : key.ShiftLeft || TOUCH ? 7 : 4.8; let dx = (fx * f - fz * s) * sp * dt, dz = (fz * f + fx * s) * sp * dt; const jump = key.Space || pl.jump; pl.jump = 0;
+  if (pl.mode === 'deck') {
+    const S = me, p = pl.p, try_ = (ax, d) => { const o = p[ax], y = p.y; p[ax] += d; if (!hitShip(S, p)) return; for (const u of [.3, .55, pl.gnd ? .55 : 0]) { p.y = y + u; if (!hitShip(S, p)) return } p.y = y; p[ax] = o };
+    if (hitShip(S, p)) p.y += dt * 8; const lad = [0, 1].some(u => blockAt(S, Math.floor(p.x), Math.floor(p.y + u), Math.floor(p.z)) === T.ladder); if (lad) { dx *= .22; dz *= .22 } try_('x', dx); try_('z', dz);
+    if (lad && (n > .1 || jump)) { pl.vy = !jump && (f < -.3) !== (pl.pitch < -.55) ? -3.4 : 3.6 } else if (lad) pl.vy = 0; else pl.vy -= 22 * dt; if (jump && pl.gnd) { pl.vy = 7.6; pl.gnd = false }
+    let dy = pl.vy * dt; pl.gnd = false; const st = Math.sign(dy) * .04; while (Math.abs(dy) > .0001) { const e = Math.abs(dy) < .04 ? dy : st; p.y += e; if (hitShip(S, p)) { p.y -= e; if (dy < 0) pl.gnd = true; pl.vy = 0; break } dy -= e }
+    const c = S.cell(p), out = p.x < -.2 || p.z < -.2 || p.x > W + .2 || p.z > L + .2 || p.y < -1, j = c >= 0 ? c % (W * L) * 4 : -1; if (out || p.y < S.draft - 1 && (j < 0 || !S.hy.col[j + 1])) { const w = S.toW(p.clone()); pl.p.copy(w); pl.yaw += S.h; pl.mode = 'land'; pl.vy = 0; splash(w.x, w.z, 10) }
+  } else {
+    const p = pl.p, g0 = ground(p.x, p.z), wet = waveH(p.x, p.z), swim = p.y < wet - .9 && g0 < -.9; if (swim) { dx *= .85; dz *= .85 }
+    const ok = (x, z) => { const g = ground(x, z); return g <= p.y + (swim ? 1.6 : 1.15) }; if (ok(p.x + dx, p.z)) p.x += dx; if (ok(p.x, p.z + dz)) p.z += dz; const g = ground(p.x, p.z);
+    if (g > wet - 1.25 || p.y > wet) { pl.vy -= 22 * dt; p.y += pl.vy * dt; if (p.y <= g) { p.y = p.y < g - .2 ? Math.min(g, p.y + dt * 11 + .0 - pl.vy * dt) : g; pl.vy = 0; pl.gnd = true } else pl.gnd = p.y < g + .06; if (jump && pl.gnd) { pl.vy = 8; p.y += .07; pl.gnd = false } }
+    if (g <= wet - 1.25 && p.y <= wet - 1) { p.y = lerp(p.y, wet - 1.15, Math.min(1, dt * 5)); pl.vy = 0; if (n > .1 && Math.random() < dt * 5) splash(p.x, p.z, 2, .3) }
+    const R = Math.hypot(p.x, p.z); if (R > WORLD) { p.x *= WORLD / R; p.z *= WORLD / R }
+  }
+}
+function leaveHelm() { pl.mode = 'deck'; pl.p.copy(deckSpot(me)); pl.yaw = angd(pl.yaw, me.h); pl.pitch = -.05; pl.vy = 0; pl.gun = -1 }
+function takeHelm() { pl.mode = 'helm'; pl.yaw = me.h; pl.pitch = -.22; me.anchor = false }
+// What E does right now
+function action() {
+  if (me.dead) return null;
+  const extra = worldAction(); if (extra) return extra;
+  if (pl.mode === 'helm') { if (inPort()) return { l: loot.length ? `Dock: repair, upgrade, sell ${loot.length} loot` : 'Dock: repair and upgrade', f: dock }; return { l: 'Leave the helm', f: () => { setScope(false); me.hold = me.h; leaveHelm(); if (has('helm') && (wp || me.v > 3)) toast(wp ? 'Helmsman: aye, making for the mark' : 'Helmsman: holding this course'); else me.anchor = true } } }
+  if (pl.mode === 'gun') return { l: 'Step back from the gun', f: () => { pl.mode = 'deck' } };
+  if (pl.mode === 'deck') {
+    if (pl.carry && stow(pl.carry.n, pl.carry.v)) pl.carry = null; const h = me.helm, p = pl.p; if (h && Math.hypot(p.x - h.x - .5, p.z - h.z - .5) < 1.9 && Math.abs(p.y - h.y) < 1.5) return { l: 'Take the helm', f: takeHelm };
+    for (const i of me.guns()) { const g = me.gunPos(i).l; if (Math.hypot(g.x - p.x, g.z - p.z) < 1.7 && Math.abs(g.y - p.y) < 1.3) return { l: 'Man the cannon', f: () => { pl.mode = 'gun'; pl.gun = i; pl.yaw = me.r[i] * Math.PI / 2; pl.pitch = .06 } } } return null
+  }
+  const p = pl.p; for (const m of marks) if (Math.hypot(m.x - p.x, m.z - p.z) < 2.6 && Math.abs(m.g - p.y) < 2) return pl.carry ? { l: 'Hands full. Take the chest to your ship', f() { } } : { l: `Dig (${m.dig}/5)`, f: () => { m.dig++; SFX.dig(); for (let i = 0; i < 9; i++)puff(m.x, m.g + .2, m.z, rr(3), 3 + Math.random() * 4, rr(3), .28, 1, [.86, .74, .5], 13); if (m.dig >= 5) { pl.carry = { n: 'Treasure chest', v: m.val }; scene.remove(m.m); marks.splice(marks.indexOf(m), 1); addMark(); SFX.coin(); toast(`Treasure chest, worth ${m.val} gold. Get it aboard.`) } } };
+  const l = me.toL(p.clone()); if (l.x > -5 && l.x < W + 5 && l.z > -4 && l.z < L + 4) return { l: 'Climb aboard', f: () => { pl.mode = 'deck'; pl.p.copy(deckSpot(me)); pl.yaw = angd(pl.yaw, me.h); pl.vy = 0 } };
+  for (const t of trees) if (!t.gone && Math.hypot(t.x - p.x, t.z - p.z) < 2.2 && Math.abs(t.y - p.y) < 3) return { l: 'Chop for planks', f: () => { t.hp = (t.hp || 0) + 1; SFX.hammer(); for (let i = 0; i < 5; i++)puff(t.x, t.y + 1, t.z, rr(3), 2 + Math.random() * 3, rr(3), .22, .9, RGB[0], 13); if (t.hp >= 3) { if (!t.pine && Math.random() < .5) save.food = Math.min(12, save.food + 1); t.gone = 1; setTree(t); save.planks = Math.min(200, save.planks + 10); toast('+10 planks'); for (let i = 0; i < 16; i++)puff(t.x, t.y + 4, t.z, rr(4), rr(3), rr(4), .5, 1.5, [.33, .62, .28], 10) } } };
+  return null
+}
+const inPort = () => me.v < 5 && (Math.hypot(me.x, me.z) < 108 || built('jetty') && nearIsle());
+let repT = 0;
+function doRepair(dt) { if (!(key.KeyR || pl.rep) || me.dead) { repT = 0; return } repT -= dt; if (repT > 0) return; repT = (pl.mode === 'helm' ? .7 : .22) / (1 + .35 * up('fix')); if (pl.mode === 'land') return; if (save.planks <= 0) { repT = 2; toast('Out of planks. Chop trees, grab barrels or dock.'); return } const p = me.repair(); if (p) { save.planks--; SFX.hammer(); const w = me.toW(p); for (let i = 0; i < 4; i++)puff(w.x, w.y, w.z, rr(2), 2, rr(2), .16, .6, RGB[2], 9) } else { repT = 1.5; toast('Nothing to repair') } }
+
+/* ---------- aiming ---------- */
+const aim = { p: new V3(), n: 0, of: 0, side: [] }, ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.5, 4, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .9, depthTest: false })); ring.renderOrder = 9; scene.add(ring);
+function updateAim() {
+  aim.side = []; aim.n = aim.of = 0; ring.visible = false; if (mode !== 'sea' || me.dead) return; const d = cam.getWorldDirection(new V3()), o = cam.position; if (pl.mode !== 'helm' && pl.mode !== 'gun') return; let t = 170;
+  for (let k = 8; k < 170; k += .9) { const x = o.x + d.x * k, y = o.y + d.y * k, z = o.z + d.z * k; if (y < 0) { t = k; break } let h = false; for (const S of foes) { if (S.gone || (S.x - x) ** 2 + (S.z - z) ** 2 > 300) continue; const i = S.cell(S.toL(_v2.set(x, y, z))); if (i >= 0 && S.t[i] && S.t[i] !== T.sail) { h = true; break } } if (h) { t = k + .4; break } } aim.p.copy(o).addScaledVector(d, t); if (aim.p.y > 25) aim.p.y = 25;
+  if (pl.mode === 'gun') return; const ca = Math.atan2(d.x, d.z);
+  for (const i of me.guns()) { const a = me.h + me.r[i] * Math.PI / 2; if (Math.abs(angd(ca, a)) < 1.0) { aim.of++; if (me.ready(i)) aim.n++; aim.side.push(i) } } if (aim.of) { ring.visible = !pl.scope; ring.position.copy(aim.p).setY(Math.max(aim.p.y, waveH(aim.p.x, aim.p.z) + .3)); const s = 1 + o.distanceTo(aim.p) * .014; ring.scale.setScalar(s); ring.rotation.y = clock * .7 }
+}
+function shoot() {
+  if (mode !== 'sea' || me.dead) return; if (onFoot()) return useItem(); if (pl.mode === 'gun') { if (me.ready(pl.gun) && B[me.t[pl.gun]]?.gun) { me.fire(pl.gun, cam.getWorldDirection(new V3())); shake = .25 } return }
+  if (pl.mode !== 'helm') return; if (!aim.of) { toast(me.guns().length ? 'No guns on that side. Look left or right.' : 'No cannons aboard. Add some in the shipyard.'); return } let k = 0; for (const i of aim.side) if (me.ready(i)) { const n = i; setTimeout(() => { if (mode !== 'sea' || !B[me.t[n]]?.gun) return; const a = me.aimDir(n, aim.p, me.t[n] === T.long ? 72 : 56); me.fire(n, a.dir, .008); shake = Math.max(shake, .22) }, k++ * 70); me.cool.set(i, clock + 3) }
+}
+
+/* ---------- modes ---------- */
+let modal = null, mode = 'title', store = () => { }, toast = () => { }, save = { gold: 600, planks: 60, sunk: 0, free: false, up: {}, owned: [] };
+let SPAWN = [4, 84, 0]; const berthPort = home => { if (!home && built('jetty') && nearIsle()) { const s = isleSpot(); SPAWN = [s.x, s.z, s.h] } else SPAWN = [4, 84, 0] };
+function dock() { berthPort(); const n = loot.length, v = loot.reduce((a, l) => a + l.v, 0); save.gold += v; save.planks = Math.max(60, save.planks); loot = []; const owed = settle(); store(); if (v) SFX.coin(); openYard(); UI.port(v ? `Sold ${n} loot for ${v} gold. Ship repaired.${owed}` : 'Ship repaired, good as new.' + owed) }
+function openYard() { mode = 'yard'; me.yard = true; me.reset(); me.x = SPAWN[0]; me.z = SPAWN[1]; me.h = SPAWN[2]; me.anchor = true; setScope(false); storm.k = 0; rain.visible = false; pl.carry = null; document.exitPointerLock && document.exitPointerLock(); UI.enterYard() }
+function setSail() { mode = 'sea'; me.yard = false; me.yMax = H; me.reset(); me.h = SPAWN[2]; me.x = SPAWN[0] + Math.sin(me.h) * 8; me.z = SPAWN[1] + Math.cos(me.h) * 8; quiet = clock + 25; pl.hp = 100; me.anchor = false; me.setSail(.34); pl.zoom = clamp(me.hy.len * 1.15, 18, 40); takeHelm(); UI.enterSea() }
+function tow() { berthPort(true); loot = []; pl.carry = null; save.planks = Math.max(60, save.planks); setSail(); store(); toast('Towed to harbour and fully repaired') }
+function drown() { setScope(false); berthPort(true); mode = 'lost'; document.exitPointerLock && document.exitPointerLock(); UI.lost(loot.length) }
+
+const camT = new V3(), look = new V3(), hold = new THREE.Mesh(crateGeo, M.solid); hold.scale.setScalar(.55); hold.visible = false; scene.add(hold);
+function camera(dt) {
+  let d; me.crew.visible = !!me.helm && (pl.mode === 'helm' || mode === 'title'); hold.visible = false; if (!(mode === 'title' || pl.mode === 'helm' && mode === 'sea') && hands.helm && mode === 'sea') me.crew.visible = false; scopeCam(); handView(dt);
+  if (mode === 'title') { const a = clock * .06 + 2.5, r = 34; cam.position.set(me.x + Math.sin(a) * r, 11 + Math.sin(clock * .1) * 2, me.z + Math.cos(a) * r); cam.lookAt(me.x, 5.5, me.z); return }
+  if (mode === 'yard') { UI.yardCam(); return }
+  d = look.set(Math.sin(pl.yaw) * Math.cos(pl.pitch), Math.sin(pl.pitch), Math.cos(pl.yaw) * Math.cos(pl.pitch));
+  if (pl.mode === 'helm' && pl.scope) { scopePos(cam.position, pl.yaw); cam.position.y = Math.max(cam.position.y, waveH(cam.position.x, cam.position.z) + 1.5); cam.lookAt(_v.copy(cam.position).add(d)) }
+  else if (pl.mode === 'helm') { const ty = 5 + me.hy.len * .12; camT.set(me.x, me.y + ty + 2.5, me.z).addScaledVector(d, -pl.zoom); camT.y = Math.max(camT.y, waveH(camT.x, camT.z) + 1.2, ground(camT.x, camT.z) + 1); cam.position.copy(camT); cam.lookAt(_v.copy(camT).add(d)) }
+  else if (pl.mode === 'land') { cam.position.copy(pl.p); cam.position.y += 1.55; cam.lookAt(_v.copy(cam.position).add(d)); if (pl.carry) { hold.visible = true; hold.position.copy(cam.position).addScaledVector(d, 1.1); hold.position.y -= .62; hold.rotation.set(0, pl.yaw, 0) } }
+  else { const yw = pl.yaw + me.h; d.set(Math.sin(yw) * Math.cos(pl.pitch), Math.sin(pl.pitch), Math.cos(yw) * Math.cos(pl.pitch)); if (pl.mode === 'gun') { if (!me.t[pl.gun]) { pl.mode = 'deck'; return } const g = me.gunPos(pl.gun).l, a = me.r[pl.gun] * Math.PI / 2; cam.position.copy(me.toW(_v2.set(g.x - Math.sin(a) * .9, g.y + .75, g.z - Math.cos(a) * .9))) } else cam.position.copy(me.toW(_v2.copy(pl.p).setY(pl.p.y + 1.5))); cam.lookAt(_v.copy(cam.position).add(d)); cam.rotateZ(me.roll * .5) }
+  if (shake > 0) { shake -= dt; cam.position.x += rr(shake * .35); cam.position.y += rr(shake * .35) }
+}
+let ni = 0, last = 0, barrelT = 12, slowN = 0;
+function step(dt) {
+  clock += dt; seaT += dt; calm = mode === 'yard' ? lerp(calm, .3, dt * 3) : lerp(calm, mode === 'sea' ? seaState() : 1, dt * .5); wind.a += Math.sin(clock * .02) * dt * .012;
+  if (mode === 'sea' || mode === 'lost') {
+    if (pl.mode === 'helm') { const s = (key.KeyA || key.ArrowLeft ? 1 : 0) - (key.KeyD || key.ArrowRight ? 1 : 0) - tj.x, h0 = me.h; me.rud = lerp(me.rud, clamp(s, -1, 1), Math.min(1, dt * 3)); me.step(dt); pl.yaw += me.h - h0 } else { if (mode === 'sea' && pl.mode !== 'gun') walk(dt); if (has('helm') && !me.anchor) autoHelm(dt); else me.rud = lerp(me.rud, 0, dt); me.step(dt) }
+    if (pl.mode === 'gun' && mode === 'sea' && pl.gun >= 0) { const a = me.r[pl.gun] * Math.PI / 2; pl.yaw = a + clamp(angd(pl.yaw, a), -.62, .62); pl.pitch = clamp(pl.pitch, -.4, .55) }
+    doRepair(dt); if (mode === 'sea') stepWorld(dt); for (const S of foes) stepFoe(S, dt); stepBalls(dt); stepCrates(dt);
+    barrelT -= dt; if (barrelT < 0) { barrelT = 22; const a = me.h + rr(1), d = 110 + Math.random() * 70, x = me.x + Math.sin(a) * d, z = me.z + Math.cos(a) * d; if (!islandAt(x, z) && crates.length < 14) { dropCrate(x, z, 0, ''); crates[crates.length - 1].planks = 15 } }
+    for (const I of islands) if (!I.seen && Math.hypot(I.x - me.x, I.z - me.z) < I.R + 90) { I.seen = true; toast(I.name) }
+    if (me.dead && mode === 'sea') drown()
+  } else if (mode === 'title') { me.step(dt) } else if (mode === 'yard') { me.roll = lerp(me.roll, 0, dt * 4); me.pitch = lerp(me.pitch, 0, dt * 4); UI.yardStep(dt) }
+  stepParts(dt)
+}
+function draw() {
+  const f = mode === 'sea' && pl.mode === 'land' ? pl.p : me.g.position; sun.target.position.set(Math.round(f.x), 3, Math.round(f.z)); sun.target.updateMatrixWorld(); const st = 1100 / (TOUCH ? 150 : 230); sea.position.set(Math.round(cam.position.x / st) * st, 0, Math.round(cam.position.z / st) * st); sky.position.copy(cam.position); seaU.t.value = seaT; seaU.calm.value = calm;
+  const near = [me, ...foes.filter(S => !S.gone).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))]; near.forEach((S, i) => { if (S.foe) S.g.visible = Math.hypot(S.x - f.x, S.z - f.z) < 490; if (S.dirty && S.g.visible) S.remesh(); if (i < SHIPS) { seaU.on.value[i] = S.g.visible && !(S === me && UI.dry && mode === 'yard') ? 1 : 0; seaU.inv.value[i].copy(S.g.matrixWorld).invert(); seaU['dry' + i].value = S.tex } });
+  if (me.helm) { lamp.position.copy(me.toW(new V3(CX + .5, me.helm.y + 3, me.helm.z + 2))); lamp.intensity = ni * 1.1 } stepRain(); renderer.render(scene, cam)
+}
+function frame(now) { requestAnimationFrame(frame); let dt = (now - last) / 1000; last = now; if (!(dt > 0)) return; if (dt > .045 && renderer.shadowMap.enabled) { if (++slowN > 90) { renderer.shadowMap.enabled = false; sun.castShadow = false; renderer.setPixelRatio(1); for (const k in M) M[k].needsUpdate = true } } else slowN = Math.max(0, slowN - 1); dt = Math.min(dt, .05); const pause = mode === 'sea' && modal; if (!document.hidden) { if (!pause) step(dt); ni = light(mode === 'yard' || pause ? 0 : dt); camera(pause ? 0 : dt); updateAim(); draw(); UI.hud(dt) } }
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = baseFov(); cam.updateProjectionMatrix() }
+addEventListener('resize', resize);
