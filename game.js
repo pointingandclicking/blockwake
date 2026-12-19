@@ -13,7 +13,8 @@ const TOUCH = matchMedia('(pointer:coarse)').matches, G = 15, WORLD = 860;
 const $ = id => document.getElementById(id);
 
 const canvas = $('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !TOUCH, powerPreference: 'high-performance' });
+const renderer = (() => { try { return new THREE.WebGLRenderer({ canvas, antialias: !TOUCH, powerPreference: 'high-performance' }) } catch (e) { // no 3D graphics: say so instead of leaving dead buttons
+  $('tBuild').parentElement.remove(); const p = document.createElement('p'); p.id = 'no3d'; p.className = 'panel'; p.style.cssText = 'padding:14px 18px;max-width:46ch;margin:0'; p.textContent = 'This browser can’t show 3D graphics, so the game can’t start. Try Chrome, Edge, Firefox or Safari on another device, or turn on hardware acceleration in your browser settings and reload.'; $('title').append(p); throw e } })();
 renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1.4 : 1.75)); renderer.shadowMap.enabled = !TOUCH; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .1, 1600); scene.fog = new THREE.Fog(0xbfe6ee, 140, 480);
 const atlas = makeAtlas();
