@@ -40,6 +40,7 @@ Email sign-in is off by default, because Supabase's built-in sender only deliver
 | `ui.js` | Shipyard, HUD, chart, port, controls, local saves |
 | `hands.js` | First-person arms, items, animations, the concertina and its tunes |
 | `bones.js` | Skeletons and treasure guards |
+| `kraken.js` | The storm kraken, pistol balls, and how the view rocks with the ship |
 | `island.js` | Your island: plans, the works crew, strongbox runs, thieves, wrecks |
 | `room.js` | The casino interior: tables, dice, wheel, reels, cards |
 | `town.js` | Harbour Rest on foot, its people, and tying up at a quay |
@@ -50,6 +51,8 @@ Email sign-in is off by default, because Supabase's built-in sender only deliver
 ### Things to know
 - **Score fairness.** The game runs in the player's browser, so a determined cheater can report false numbers. The database limits how fast a score can climb (250 gold and 2 ships a minute) and never trusts a total outright. That stops silly scores, not patient cheating.
 - **Names are public.** Captain and crew names appear on the leaderboards. There is no bad-word filter yet, so rename or delete offenders in the Supabase table editor.
+- **The online list is public.** It shows captain names, crews and a rough activity for anyone signed in and playing in the last two and a half minutes. Players can hide themselves under Crews and ranks.
+- **Public names are filtered** against the `blocked_words` table. Add a word with `insert into public.blocked_words values ('word');` in the SQL Editor.
 - **Casinos use game gold only.** Every roll and card for visitors happens in the database; owners at their own tables play with worthless house chips dealt in the browser. For visitors, bets are capped by what the vault can pay, and each player can buy at most 3,000 chips a day. Gold won, banked or looted this way never counts on the leaderboards. Purse gold itself still lives in the player's browser, so those daily caps are what limit forged gold. Don't add real-money purchases or cash-outs: that would make it real gambling, with the licensing that brings.
 - **Not shared seas yet.** Each player sails their own world. Crews share invites, scores and ranks.
 

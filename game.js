@@ -140,7 +140,7 @@ class Ship {
     this.des = design; this.foe = foe || null; this.g = new THREE.Group(); this.g.rotation.order = 'YXZ'; this.mesh = {}; for (const k of ['solid', 'glow', 'glass', 'sail']) { const m = this.mesh[k] = new THREE.Mesh(new THREE.BufferGeometry(), M[k]); m.position.set(-W / 2, 0, -L / 2); m.castShadow = k === 'solid' || k === 'sail'; m.receiveShadow = true; this.g.add(m) }
     this.tex = new THREE.DataTexture(new Uint8Array(W * L * 4), W, L, THREE.RGBAFormat); this.tex.minFilter = this.tex.magFilter = THREE.NearestFilter; this.yMax = H; this.crew = figure(foe && foe !== 'trader' && foe !== 'works' ? 1 : 0); this.g.add(this.crew); scene.add(this.g); this.x = 0; this.z = 0; this.h = 0; this.reset();
   }
-  reset() { this.t = this.des.t.slice(); this.r = this.des.r; this.c = this.des.c; this.dm = new Float32Array(N); this.v = 0; this.rud = 0; this.set = 0; this.sinkT = 0; this.dead = false; this.roll = this.pitch = 0; this.slosh = 0; this.cool = new Map(); this.refresh(); this.draft = this.hy.floats ? this.hy.draft : 1; this.full = this.hy; this.lvl = clamp(Math.ceil(this.draft), 1, HL); this.air0 = this.air = airAt(this.t, this.lvl) }
+  reset() { this.solo = null; this.t = this.des.t.slice(); this.r = this.des.r; this.c = this.des.c; this.dm = new Float32Array(N); this.v = 0; this.rud = 0; this.set = 0; this.sinkT = 0; this.dead = false; this.roll = this.pitch = this.rv = this.pv = this.tilt = 0; if (this === me) this.slow = 1; this.slosh = 0; this.cool = new Map(); this.refresh(); this.draft = this.hy.floats ? this.hy.draft : 1; this.full = this.hy; this.lvl = clamp(Math.ceil(this.draft), 1, HL); this.air0 = this.air = airAt(this.t, this.lvl) }
   refresh() { this.hy = hydro(this.t); if (this.lvl && !this.yard) this.air = airAt(this.t, this.lvl); this.tex.image.data.set(this.hy.col); this.tex.needsUpdate = true; this.dirty = true; const h = this.hy.helm; if (h >= 0) { this.helm = { x: h % W, y: h / (W * L) | 0, z: (h % (W * L)) / W | 0, r: this.r[h] }; const d = DIR[this.helm.r]; this.crew.visible = true; this.crew.position.set(this.helm.x + .5 - W / 2 - d[0] * .85, this.helm.y, this.helm.z + .5 - L / 2 - d[1] * .85); this.crew.rotation.y = this.helm.r * Math.PI / 2 } else this.crew.visible = false }
   remesh() { this.dirty = false; const m = meshShip(this, this.yard ? 1 : this.set, this.yMax); for (const k in m) { this.mesh[k].geometry.dispose(); this.mesh[k].geometry = geo(m[k]); this.mesh[k].visible = m[k].p.length > 0 } }
   setSail(s) { s = clamp(s, 0, 1); if (s !== this.set) { this.set = s; this.dirty = true } }
@@ -154,24 +154,29 @@ class Ship {
     hurt(x, y, z, pow * 1.4); for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) hurt(x + a, y + b, z + c, pow * .62);
     if (gone.length) this.loose(gone); this.chips(gone, at); if (gone.length) this.refresh(); return gone.length
   }
-  loose(gone) {
-    const lab = new Int32Array(N), st = [], A = W * L; let best = 0, bl = 0, l = 0; for (let s = 0; s < N; s++) { if (!this.t[s] || lab[s]) continue; l++; let n = 0; lab[s] = l; st.push(s); while (st.length) { const i = st.pop(); n++; const y = i / A | 0, j = i % A, x = j % W, z = j / W | 0; for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { if (!inB(x + a, y + b, z + c)) continue; const q = ix(x + a, y + b, z + c); if (this.t[q] && !lab[q]) { lab[q] = l; st.push(q) } } } if (n > best) { best = n; bl = l } }
-    for (let i = 0; i < N; i++) if (this.t[i] && lab[i] !== bl && this.t[i] !== T.helm) { gone.push([i, this.t[i], this.c[i]]); this.t[i] = 0 }
+  parts(t) { // label touching blocks; returns the labels and which one is the main hull
+    const lab = new Int32Array(N), st = [], A = W * L; let best = 0, bl = 0, l = 0; for (let s = 0; s < N; s++) { if (!t[s] || lab[s]) continue; l++; let n = 0; lab[s] = l; st.push(s); while (st.length) { const i = st.pop(); n++; const y = i / A | 0, j = i % A, x = j % W, z = j / W | 0; for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { if (!inB(x + a, y + b, z + c)) continue; const q = ix(x + a, y + b, z + c); if (t[q] && !lab[q]) { lab[q] = l; st.push(q) } } } if (n > best) { best = n; bl = l } }
+    return [lab, bl]
+  }
+  loose(gone) { // anything the design already had standing on its own stays put
+    const [lab, bl] = this.parts(this.t); if (!this.solo) { const [a, m] = this.parts(this.des.t); this.solo = a.map((v, i) => this.des.t[i] && v !== m ? 1 : 0) }
+    for (let i = 0; i < N; i++) if (this.t[i] && lab[i] !== bl && this.t[i] !== T.helm && !this.solo[i]) { gone.push([i, this.t[i], this.c[i]]); this.t[i] = 0 }
   }
   chips(gone, at) { let n = 0; for (const [q, k, c] of gone) { if (n++ > 45) break; const A = W * L, p = this.toW(new V3(q % A % W + .5, (q / A | 0) + .5, (q % A / W | 0) + .5)), col = B[k].tint ? RGB[c] : k === T.iron ? IRON : RGB[0]; puff(p.x, p.y, p.z, rr(5), 2 + Math.random() * 6, rr(5), .6, 2.4, col, 12); if (n < 12) puff(p.x, p.y, p.z, rr(7), 3 + Math.random() * 6, rr(7), .25, 1.4, col, 12) } if (at) for (let i = 0; i < 5; i++)puff(at.x, at.y, at.z, rr(2), rr(2) + 1, rr(2), .5, .7, [.5, .48, .46], -1, 1) }
   broken() { const a = []; for (let i = 0; i < N; i++) if (this.des.t[i] && !this.t[i]) a.push(i); return a }
   leaks() { let n = 0; const lim = Math.ceil(this.draft) * W * L; for (let i = 0; i < lim && i < N; i++) if (this.des.t[i] && B[this.des.t[i]].tight && !this.t[i]) n++; return n }
-  repair() { const A = W * L; for (let i = 0; i < N; i++) if (this.des.t[i] && !this.t[i]) { const y = i / A | 0, j = i % A, x = j % W, z = j / W | 0; if (![[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].some(n => inB(x + n[0], y + n[1], z + n[2]) && this.t[ix(x + n[0], y + n[1], z + n[2])])) continue; this.t[i] = this.des.t[i]; this.dm[i] = 0; this.refresh(); return new V3(x + .5, y + .5, z + .5) } return null }
+  repair() { const A = W * L; for (let i = 0; i < N; i++) if (this.des.t[i] && !this.t[i]) { const y = i / A | 0, j = i % A, x = j % W, z = j / W | 0; if (!(this.solo && this.solo[i]) && ![[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].some(n => inB(x + n[0], y + n[1], z + n[2]) && this.t[ix(x + n[0], y + n[1], z + n[2])])) continue; this.t[i] = this.des.t[i]; this.dm[i] = 0; this.refresh(); return new V3(x + .5, y + .5, z + .5) } return null }
   step(dt) {
     const hy = this.hy, wr = wind.rel(this.h), whole = hy.hull / Math.max(1, this.full.hull), flood = this.flood = !this.yard && (!hy.floats || whole < .58 || (this.air0 > 8 && this.air < this.air0 * .6));
     const drv = hy.sails * .5 * this.set * wr + hy.eng * 8 * (this.set > 0 ? 1 : 0), top = this.anchor ? 0 : (drv > 0 ? Math.min(19, 1.5 + 5.2 * Math.sqrt(drv / hy.front)) : 0) * (this.slow || 1) * (this === me ? 1 + .08 * up('sail') : 1);
     this.v += (top - this.v) * dt * (this.anchor ? .9 : top > this.v ? .3 : .22); this.h += this.rud * hy.turn * (this === me ? 1 + .15 * up('turn') : 1) * (.3 + .7 * clamp(this.v / 7, 0, 1)) * dt * (this.anchor && this.v < 1 ? .25 : 1);
     this.x += Math.sin(this.h) * this.v * dt; this.z += Math.cos(this.h) * this.v * dt;
     // flooding: draft creeps toward what the hull can now support
-    if (flood) { if (this.draft < 14) this.draft += dt * Math.min(this.foe ? .3 : .15, .05 + .022 * this.leaks()) * (this === me ? 1 - .2 * up('pump') : 1) * (this.draft > this.full.rim ? 4 : 1); if (this.draft > this.full.rim + 2.5) this.dead = true } else this.draft += clamp(hy.draft - this.draft, -dt * .6, dt * .12);
+    if (flood) { if (this.draft < 14) this.draft += dt * Math.min(this.foe ? .3 : .15, .05 + .022 * this.leaks()) * (this === me ? 1 - .2 * up('pump') : 1) * (this.draft > this.full.rim ? 4 : 1) * (this === me && Kraken.info() ? .6 : 1); if (this.draft > this.full.rim + 2.5) this.dead = true } else this.draft += clamp(hy.draft - this.draft, -dt * .6, dt * .12);
     const s = Math.sin(this.h), c = Math.cos(this.h), l = hy.len * .42, w = hy.wid * .5, f = waveH(this.x + s * l, this.z + c * l), a = waveH(this.x - s * l, this.z - c * l), p = waveH(this.x + c * w, this.z - s * w), q = waveH(this.x - c * w, this.z + s * w);
-    const big = clamp(hy.mass / 500, 0, .6), k = Math.min(1, dt * 2.2), over = Math.max(0, this.draft - this.full.rim);
-    this.pitch = lerp(this.pitch, -Math.atan2(f - a, l * 2) * (1 - big * .5) + clamp(hy.floats ? hy.lz * .018 : .05, -.2, .2) + over * .12, k); this.roll = lerp(this.roll, Math.atan2(p - q, w * 2) * (.7 - big * .6) + clamp(-hy.lx * .09, -.35, .35) + this.rud * this.v * .006 + over * .05, k);
+    const big = clamp(hy.mass / 500, 0, .6) , over = Math.max(0, this.draft - this.full.rim);
+    // hull on springs: she leans into a wave, overshoots a little and settles
+    const tp = -Math.atan2(f - a, l * 2) * (1.45 - big * .6) + clamp(hy.floats ? hy.lz * .018 : .05, -.2, .2) + over * .12, tr = Math.atan2(p - q, w * 2) * (1.6 - big * .8) + clamp(-hy.lx * .09, -.35, .35) + this.rud * this.v * .009 + over * .05 + this.tilt, wp = 2.9 - big, wr_ = 2.3 - big, h_ = Math.min(dt, .05); this.pv += ((tp - this.pitch) * wp * wp - this.pv * wp * 1.1) * h_; this.rv += ((tr - this.roll) * wr_ * wr_ - this.rv * wr_ * .75) * h_; this.pitch = clamp(this.pitch + this.pv * h_, -.6, .6); this.roll = clamp(this.roll + this.rv * h_, -.6, .6);
     const y = (f + a + p + q) / 4 * (1 - big * .4) - this.draft; this.y = y; this.pose(y);
     if (this.v > 2.5 && Math.random() < dt * this.v * 2.2 && this.g.visible) { const e = Math.random() < .5 ? 1 : -1, t = Math.random(), o = t < .5 ? l * 1.15 : -l * 1.1, ww = t < .5 ? .6 : w * .7, X = this.x + s * o + c * e * ww, Z = this.z + c * o - s * e * ww; puff(X, waveH(X, Z) + .05, Z, c * e * (1 + Math.random()), t < .5 ? 1.5 : .1, -s * e * (1 + Math.random()), .35 + Math.random() * .4, 1.8, [.9, 1, 1], t < .5 ? 4 : .12, .25) }
     if (hy.eng && this.set > 0 && Math.random() < dt * 9 && this.g.visible) { const i = this.t.indexOf(T.engine), A = W * L; if (i >= 0) { const p = this.toW(new V3(i % A % W + .5, (i / A | 0) + 1.6, (i % A / W | 0) + .5)); puff(p.x, p.y + this.full.rim, p.z, rr(.5), 2.6, rr(.5), .5, 2.6, [.4, .4, .42], -.6, .7) } }
@@ -188,7 +193,7 @@ class Ship {
   ready(i) { return (this.cool.get(i) || 0) <= clock }
   fire(i, dir, err = 0) { // dir: world unit vector
     const p = this.gunPos(i), w = this.toW(p.l.clone().add(_v.set(Math.sin(this.r[i] * Math.PI / 2) * 1.5, 0, Math.cos(this.r[i] * Math.PI / 2) * 1.5))), long = this.t[i] === T.long, sp = long ? 72 : 56, d = dir.clone(); d.x += rr(err); d.y += rr(err * .7); d.z += rr(err); d.normalize();
-    balls.push({ p: w, v: d.multiplyScalar(sp), o: this, pow: (long ? 1.7 : 1.05) * (this === me ? 1 + .18 * up('shot') : 1), l: 7 }); this.cool.set(i, clock + (this.foe ? 7 + Math.random() * 2 : (long ? 5.5 : 4) * (1 - .14 * up('load')))); SFX.boom(far(w)); for (let k = 0; k < 8; k++)puff(w.x, w.y, w.z, dir.x * (3 + Math.random() * 7) + rr(1), dir.y * 4 + rr(1) + .6, dir.z * (3 + Math.random() * 7) + rr(1), .45, 1.1 + Math.random() * .6, [.86, .85, .82], -.5, 1.1); this.roll += (this.r[i] === 1 ? 1 : this.r[i] === 3 ? -1 : 0) * .012
+    balls.push({ p: w, v: d.multiplyScalar(sp), o: this, pow: (long ? 1.7 : 1.05) * (this === me ? 1 + .18 * up('shot') : 1), l: 7 }); this.cool.set(i, clock + (this.foe ? 7 + Math.random() * 2 : (long ? 5.5 : 4) * (1 - .14 * up('load')))); SFX.boom(far(w)); for (let k = 0; k < 8; k++)puff(w.x, w.y, w.z, dir.x * (3 + Math.random() * 7) + rr(1), dir.y * 4 + rr(1) + .6, dir.z * (3 + Math.random() * 7) + rr(1), .45, 1.1 + Math.random() * .6, [.86, .85, .82], -.5, 1.1); this.rv += (this.r[i] === 1 ? 1 : this.r[i] === 3 ? -1 : 0) * .045
   }
   aimDir(i, tgt, sp) { const p = this.gunPos(i), w = this.toW(p.l.clone()), dx = tgt.x - w.x, dz = tgt.z - w.z, d = Math.hypot(dx, dz), h = tgt.y - w.y, off = angd(Math.atan2(dx, dz), p.a), q = sp ** 4 - G * (G * d * d + 2 * h * sp * sp), el = clamp(q < 0 ? .7 : Math.atan((sp * sp - Math.sqrt(q)) / (G * Math.max(1, d))), -.4, .7), a = p.a + clamp(off, -.62, .62); return { off, d, reach: q >= 0, dir: new V3(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)) } }
   free() { scene.remove(this.g); for (const k in this.mesh) this.mesh[k].geometry.dispose(); this.tex.dispose() }
@@ -206,6 +211,7 @@ function stepBalls(dt) {
   for (const b of balls) {
     for (let s = 0; s < 3 && b.l > 0; s++) {
       const e = dt / 3; b.v.y -= G * e; b.p.addScaledVector(b.v, e); b.l -= e;
+      if (b.o === me && Kraken.hit(b.p, b.pow)) { b.l = 0; break }
       for (const S of all) { if (S === b.o || S.gone || (S.foe && b.o.foe)) continue; const dx = b.p.x - S.x, dz = b.p.z - S.z; if (dx * dx + dz * dz > 330) continue; const i = S.cell(S.toL(_v2.copy(b.p))); if (i < 0 || !S.t[i]) continue; const k = S.t[i]; if (k === T.sail || k === T.flag) { if (b.last !== i) { S.hit(i, .5, null); b.last = i } continue } SFX.crack(far(b.p)); S.hit(i, b.pow * (S === me ? .8 : S.foe === 'dread' ? .7 : .85), b.p); if (S === me) shake = .5; else S.angry = clock + 40; b.l = 0; break }
       if (b.l > 0 && b.p.y < waveH(b.p.x, b.p.z)) { splash(b.p.x, b.p.z, 12); SFX.splash(far(b.p)); b.l = 0 } else if (b.l > 0 && b.p.y < ground(b.p.x, b.p.z)) { for (let i = 0; i < 10; i++)puff(b.p.x, b.p.y + .5, b.p.z, rr(4), 4 + Math.random() * 4, rr(4), .35, 1.2, [.7, .6, .42], 14); b.l = 0 }
     }
@@ -295,7 +301,7 @@ function doRepair(dt) { if (!(key.KeyR || pl.rep) || me.dead) { repT = 0; return
 const aim = { p: new V3(), n: 0, of: 0, side: [] }, ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.5, 4, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .9, depthTest: false })); ring.renderOrder = 9; scene.add(ring);
 function updateAim() {
   aim.side = []; aim.n = aim.of = 0; ring.visible = false; if (mode !== 'sea' || me.dead) return; const d = cam.getWorldDirection(new V3()), o = cam.position; if (pl.mode !== 'helm' && pl.mode !== 'gun') return; let t = 170;
-  for (let k = 8; k < 170; k += .9) { const x = o.x + d.x * k, y = o.y + d.y * k, z = o.z + d.z * k; if (y < 0) { t = k; break } let h = false; for (const S of foes) { if (S.gone || (S.x - x) ** 2 + (S.z - z) ** 2 > 300) continue; const i = S.cell(S.toL(_v2.set(x, y, z))); if (i >= 0 && S.t[i] && S.t[i] !== T.sail) { h = true; break } } if (h) { t = k + .4; break } } aim.p.copy(o).addScaledVector(d, t); if (aim.p.y > 25) aim.p.y = 25;
+  for (let k = 8; k < 170; k += .9) { const x = o.x + d.x * k, y = o.y + d.y * k, z = o.z + d.z * k; if (y < 0) { t = k; break } let h = Kraken.at(x, y, z); for (const S of foes) { if (S.gone || (S.x - x) ** 2 + (S.z - z) ** 2 > 300) continue; const i = S.cell(S.toL(_v2.set(x, y, z))); if (i >= 0 && S.t[i] && S.t[i] !== T.sail) { h = true; break } } if (h) { t = k + .4; break } } aim.p.copy(o).addScaledVector(d, t); if (aim.p.y > 25) aim.p.y = 25;
   if (pl.mode === 'gun') return; const ca = Math.atan2(d.x, d.z);
   for (const i of me.guns()) { const a = me.h + me.r[i] * Math.PI / 2; if (Math.abs(angd(ca, a)) < 1.0) { aim.of++; if (me.ready(i)) aim.n++; aim.side.push(i) } } if (aim.of) { ring.visible = !pl.scope; ring.position.copy(aim.p).setY(Math.max(aim.p.y, waveH(aim.p.x, aim.p.z) + .3)); const s = 1 + o.distanceTo(aim.p) * .014; ring.scale.setScalar(s); ring.rotation.y = clock * .7 }
 }
@@ -308,8 +314,8 @@ function shoot() {
 let modal = null, mode = 'title', store = () => { }, toast = () => { }, save = { gold: 600, planks: 60, sunk: 0, free: false, up: {}, owned: [] };
 let SPAWN = [4, 84, 0]; const berthPort = home => { if (!home && built('jetty') && nearIsle()) { const s = isleSpot(); SPAWN = [s.x, s.z, s.h] } else SPAWN = [4, 84, 0] };
 function dock() { berthPort(); const n = loot.length, v = loot.reduce((a, l) => a + l.v, 0); save.gold += v; save.planks = Math.max(60, save.planks); loot = []; const owed = (SPAWN[0] === 4 ? bankBox() : '') + settle(); store(); if (v) SFX.coin(); openYard(); UI.port(v ? `Sold ${n} loot for ${v} gold. Ship repaired.${owed}` : 'Ship repaired, good as new.' + owed) }
-function openYard() { mode = 'yard'; me.yard = true; me.reset(); me.x = SPAWN[0]; me.z = SPAWN[1]; me.h = SPAWN[2]; me.anchor = true; setScope(false); storm.k = 0; rain.visible = false; pl.carry = null; document.exitPointerLock && document.exitPointerLock(); UI.enterYard() }
-function setSail() { mode = 'sea'; me.yard = false; me.yMax = H; me.reset(); me.h = SPAWN[2]; me.x = SPAWN[0] + Math.sin(me.h) * 8; me.z = SPAWN[1] + Math.cos(me.h) * 8; quiet = clock + 25; pl.hp = 100; me.anchor = false; me.moor = null; me.setSail(.34); pl.zoom = clamp(me.hy.len * 1.15, 18, 40); takeHelm(); UI.enterSea() }
+function openYard() { Kraken.end(true); mode = 'yard'; me.yard = true; me.reset(); me.x = SPAWN[0]; me.z = SPAWN[1]; me.h = SPAWN[2]; me.anchor = true; setScope(false); storm.k = 0; rain.visible = false; pl.carry = null; document.exitPointerLock && document.exitPointerLock(); UI.enterYard() }
+function setSail() { Kraken.end(true); mode = 'sea'; me.yard = false; me.yMax = H; me.reset(); me.h = SPAWN[2]; me.x = SPAWN[0] + Math.sin(me.h) * 8; me.z = SPAWN[1] + Math.cos(me.h) * 8; quiet = clock + 25; pl.hp = 100; me.anchor = false; me.moor = null; me.setSail(.34); pl.zoom = clamp(me.hy.len * 1.15, 18, 40); takeHelm(); UI.enterSea() }
 function tow() { berthPort(true); unbox(); loot = []; pl.carry = null; save.planks = Math.max(60, save.planks); setSail(); store(); toast('Towed to harbour and fully repaired') }
 function drown() { setScope(false); berthPort(true); mode = 'lost'; document.exitPointerLock && document.exitPointerLock(); UI.lost(loot.length, sinkBox()) }
 
@@ -321,24 +327,24 @@ function camera(dt) {
   if (pl.mode === 'room') { Room.camera(); return }
   d = look.set(Math.sin(pl.yaw) * Math.cos(pl.pitch), Math.sin(pl.pitch), Math.cos(pl.yaw) * Math.cos(pl.pitch));
   if (pl.mode === 'helm' && pl.scope) { scopePos(cam.position, pl.yaw); cam.position.y = Math.max(cam.position.y, waveH(cam.position.x, cam.position.z) + 1.5); cam.lookAt(_v.copy(cam.position).add(d)) }
-  else if (pl.mode === 'helm') { const ty = 5 + me.hy.len * .12; camT.set(me.x, me.y + ty + 2.5, me.z).addScaledVector(d, -pl.zoom); camT.y = Math.max(camT.y, waveH(camT.x, camT.z) + 1.2, ground(camT.x, camT.z) + 1); cam.position.copy(camT); cam.lookAt(_v.copy(camT).add(d)) }
+  else if (pl.mode === 'helm') { const ty = 5 + me.hy.len * .12; camT.set(me.x, me.y + ty + 2.5, me.z).addScaledVector(d, -pl.zoom); camT.y = Math.max(camT.y, waveH(camT.x, camT.z) + 1.2, ground(camT.x, camT.z) + 1); cam.position.copy(camT); cam.lookAt(_v.copy(camT).add(d)); swayCam(.22) }
   else if (pl.mode === 'land') { cam.position.copy(pl.p); cam.position.y += 1.78; cam.lookAt(_v.copy(cam.position).add(d)); if (pl.carry) { hold.visible = true; hold.position.copy(cam.position).addScaledVector(d, .82); hold.position.y -= .5; hold.rotation.set(0, pl.yaw, 0) } }
-  else { const yw = pl.yaw + me.h; d.set(Math.sin(yw) * Math.cos(pl.pitch), Math.sin(pl.pitch), Math.cos(yw) * Math.cos(pl.pitch)); if (pl.mode === 'gun') { if (!me.t[pl.gun]) { pl.mode = 'deck'; return } const g = me.gunPos(pl.gun).l, a = me.r[pl.gun] * Math.PI / 2; cam.position.copy(me.toW(_v2.set(g.x - Math.sin(a) * .9, g.y + .75, g.z - Math.cos(a) * .9))) } else cam.position.copy(me.toW(_v2.copy(pl.p).setY(pl.p.y + 1.74))); cam.lookAt(_v.copy(cam.position).add(d)); cam.rotateZ(me.roll * .5) }
+  else { const yw = pl.yaw + me.h; d.set(Math.sin(yw) * Math.cos(pl.pitch), Math.sin(pl.pitch), Math.cos(yw) * Math.cos(pl.pitch)); if (pl.mode === 'gun') { if (!me.t[pl.gun]) { pl.mode = 'deck'; return } const g = me.gunPos(pl.gun).l, a = me.r[pl.gun] * Math.PI / 2; cam.position.copy(me.toW(_v2.set(g.x - Math.sin(a) * .9, g.y + .75, g.z - Math.cos(a) * .9))) } else cam.position.copy(me.toW(_v2.copy(pl.p).setY(pl.p.y + 1.74))); cam.lookAt(_v.copy(cam.position).add(d)); swayCam(.6) }
   if (shake > 0) { shake -= dt; cam.position.x += rr(shake * .35); cam.position.y += rr(shake * .35) }
 }
 let ni = 0, last = 0, barrelT = 12, slowN = 0;
 function step(dt) {
   clock += dt; seaT += dt; calm = mode === 'yard' ? lerp(calm, .3, dt * 3) : lerp(calm, mode === 'sea' ? seaState() : 1, dt * .5); wind.a += Math.sin(clock * .02) * dt * .012;
   if (mode === 'sea' && pl.mode === 'room') { if (!modal) Room.walk(dt); stepIsle(dt); stepWorks(dt); pl.use = false; return stepParts(dt) }
-  stepTown(dt);
+  stepTown(dt); stepFlags(dt);
   if (mode === 'sea' || mode === 'lost') {
     if (pl.mode === 'helm') { const s = (key.KeyA || key.ArrowLeft ? 1 : 0) - (key.KeyD || key.ArrowRight ? 1 : 0) - tj.x, h0 = me.h; me.rud = lerp(me.rud, clamp(s, -1, 1), Math.min(1, dt * 3)); me.step(dt); pl.yaw += me.h - h0 } else { if (mode === 'sea' && pl.mode !== 'gun') walk(dt); if (me.anchor) me.rud = lerp(me.rud, 0, dt); else if (has('helm')) autoHelm(dt); else lashed(dt); me.step(dt) }
     if (pl.mode === 'gun' && mode === 'sea' && pl.gun >= 0) { const a = me.r[pl.gun] * Math.PI / 2; pl.yaw = a + clamp(angd(pl.yaw, a), -.62, .62); pl.pitch = clamp(pl.pitch, -.4, .55) }
-    doRepair(dt); if (mode === 'sea') stepWorld(dt); for (const S of foes) stepFoe(S, dt); stepBalls(dt); stepCrates(dt);
+    doRepair(dt); if (mode === 'sea') stepWorld(dt); for (const S of foes) stepFoe(S, dt); stepBalls(dt); Kraken.step(dt); Shots.step(dt); stepSway(dt); stepCrates(dt);
     barrelT -= dt; if (barrelT < 0) { barrelT = 22; const a = me.h + rr(1), d = 110 + Math.random() * 70, x = me.x + Math.sin(a) * d, z = me.z + Math.cos(a) * d; if (!islandAt(x, z) && crates.length < 14) { dropCrate(x, z, 0, ''); crates[crates.length - 1].planks = 15 } }
     for (const I of islands) if (!I.seen && Math.hypot(I.x - me.x, I.z - me.z) < I.R + 90) { I.seen = true; toast(I.name) }
     if (me.dead && mode === 'sea') drown()
-  } else if (mode === 'title') { me.step(dt) } else if (mode === 'yard') { me.roll = lerp(me.roll, 0, dt * 4); me.pitch = lerp(me.pitch, 0, dt * 4); UI.yardStep(dt); stepWorks(dt) }
+  } else if (mode === 'title') { me.step(dt) } else if (mode === 'yard') { me.roll = lerp(me.roll, 0, dt * 4); me.pitch = lerp(me.pitch, 0, dt * 4); me.rv = me.pv = 0; UI.yardStep(dt); stepWorks(dt) }
   stepParts(dt)
 }
 function draw() {

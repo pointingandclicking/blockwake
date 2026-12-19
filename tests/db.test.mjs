@@ -5,7 +5,7 @@ const db = new PGlite();
 await db.exec(`create role anon; create role authenticated; create schema auth; create table auth.users (id uuid primary key);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$; grant usage on schema auth, public to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
   alter default privileges in schema public grant all on tables to anon, authenticated; alter default privileges in schema public grant execute on functions to anon, authenticated;`);
-for (const f of ['0001_blockwake', '0002_casinos', '0003_blackjack']) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'));
+for (const f of ['0001_blockwake', '0002_casinos', '0003_blackjack', '0004_online']) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'));
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 async function as(n, sql, args = []) { await db.exec(`select set_config('test.uid', '${n ? id(n) : ''}', false); set role ${n ? 'authenticated' : 'anon'}`); try { return (await db.query(sql, args)).rows } finally { await db.exec('reset role') } }
 const call = async (n, fn, ...a) => Object.values((await as(n, `select public.${fn}(${a.map((_, i) => '$' + (i + 1))})`, a))[0])[0];
@@ -58,3 +58,11 @@ test('blackjack: books balance, dealer card stays hidden, hands can always be pa
   assert.ok(doubles > 0 && seen.size >= 4); const v = (await call(14, 'my_casino')).vault, k = (await call(16, 'my_chips')).chips; assert.equal(v + k, 8000);
   let r; do r = await call(16, 'bj_deal', c.id, 100); while (r.done); await assert.rejects(call(16, 'bj_act', 'cheat'), /Hit, stand/); const mid = (await call(14, 'my_casino')).vault; await db.exec("update public.hands set dealt_at = now() - interval '1 hour'"); await call(13, 'buy_chips', 100); let q = await call(13, 'bj_deal', c.id, 5); while (!q.done) q = await call(13, 'bj_act', 'stand'); assert.ok((await call(14, 'my_casino')).vault >= mid + 285); assert.equal(await call(16, 'bj_open'), null);
   for (const s of ['select * from hands', "select bw_draw('{}')", 'select bw_expire(gen_random_uuid())']) await assert.rejects(as(16, s), /permission denied/) });
+
+test('online list: public names only, expires, and can be switched off', async () => {
+  await call(1, 'beat', 'casino', true); await call(2, 'beat', 'nonsense', true); let w = await call(0, 'who_online'); assert.equal(w.count, 2); assert.deepEqual(Object.keys(w.captains[0]).sort(), ['crew', 'doing', 'name']); assert.deepEqual(w.captains.map(c => c.doing).sort(), ['casino', 'sea']);
+  await call(2, 'beat', 'sea', false); assert.equal((await call(0, 'who_online')).count, 1); await db.exec("update public.presence set seen_at = now() - interval '3 minutes'"); w = await call(0, 'who_online'); assert.equal(w.count, 0); assert.deepEqual(w.captains, []);
+  await assert.rejects(as(1, 'select * from presence'), /permission denied/); await assert.rejects(call(0, 'beat', 'sea', true), /permission denied/) });
+test('public names are filtered', async () => {
+  for (const n of ['Captain Fuck', 'F u c k er', 'N4zi Crew', 'Sh1t Head']) await assert.rejects(call(1, 'set_captain', n), /different name/); for (const n of ['Moby Dick', 'Torpedo Tom', 'Spice Runner', 'Grape Ape']) await call(1, 'set_captain', n);
+  await assert.rejects(as(1, 'select * from blocked_words'), /permission denied/) });
