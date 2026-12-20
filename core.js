@@ -297,6 +297,9 @@ const FOES = {
   raider: () => makeShip({ len: 17, half: 3, deck: 3, hullC: 4, trimC: 1, wallC: 4, sailC: 5, masts: [[9, 3, 3, 8, 2]], guns: [5, 10], figC: 5, skull: 1 }),
   marauder: () => makeShip({ len: 23, half: 4, deck: 3, hullC: 4, trimC: 5, wallC: 4, sailC: 4, castle: 6, masts: [[10, 4, 4, 10, 3], [17, 3, 4, 9, 3]], guns: [8, 12, 15], figC: 5, skull: 1 }),
   hunter: () => { const d = makeShip({ len: 29, half: 4, deck: 5, hullC: 10, trimC: 7, wallC: 3, sailC: 3, stripe: 10, deckC: 0, castle: 8, masts: [[11, 5, 3, 10, 4], [20, 4, 3, 9, 3]], guns: [9, 13, 17, 21], low: [11, 15, 19], figC: 7 }); regun(d, T.chain, 4); return d },
+  cutter: () => makeShip({ len: 21, half: 3, deck: 4, hullC: 10, trimC: 7, wallC: 3, sailC: 3, stripe: 3, masts: [[11, 4, 3, 10, 3]], guns: [7, 12, 15], figC: 7 }),
+  frigate: () => { const d = makeShip({ len: 29, half: 4, deck: 5, hullC: 3, trimC: 10, wallC: 10, sailC: 3, stripe: 10, castle: 8, masts: [[11, 5, 3, 10, 4], [20, 4, 3, 9, 3]], guns: [10, 14, 18, 22], low: [11, 15, 19], figC: 7 }); regun(d, T.chain, 4); return d },
+  flagship: () => { const d = makeShip({ len: 31, half: 5, deck: 6, hullC: 10, trimC: 7, wallC: 3, sailC: 3, stripe: 3, castle: 8, masts: [[12, 5, 3, 10, 4], [21, 4, 3, 9, 4]], guns: [10, 13, 16, 19, 22], low: [8, 12, 16, 20], figC: 7 }); regun(d, T.carro, 4); return d },
   iron: () => { const d = SHOP[4].f(); regun(d, T.carro, 2); return d },
   dread: () => { const d = makeShip({ len: 31, half: 5, deck: 6, hullC: 4, trimC: 11, wallC: 11, sailC: 11, castle: 8, masts: [[12, 5, 3, 10, 4], [21, 4, 3, 9, 4]], guns: [11, 16, 20], low: [8, 12, 16, 20], figC: 11, skull: 1 }); regun(d, T.mortar, 4); return d }
 };
