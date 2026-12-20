@@ -7,7 +7,7 @@ save.heat = 0; save.seized = 0; save.pardon = 0;
 const Navy = (() => {
   const K = {}, FLEET = [[], ['cutter'], ['frigate', 'cutter'], ['frigate', 'frigate', 'cutter'], ['liner', 'frigate', 'frigate', 'cutter'], ['flagship', 'liner', 'frigate', 'frigate']], SAY = ['', 'A Royal Navy cutter is', 'A Royal Navy patrol is', 'A Royal Navy squadron is', 'A Royal Navy battle group is', 'The Royal Navy’s battle fleet is'], HMS = ['Relentless', 'Sovereign', 'Vengeance', 'Intrepid', 'Resolute', 'Thunderer', 'Defiance', 'Steadfast', 'Audacious', 'Implacable'], FEE = [0, 250, 700, 1400, 2400, 3600], SEA_LEGS = 3;
   let next = 45, warn = 0, size = 0, lostT = 0, shown = 0;
-  const navy = S => !!FOE[S.foe].navy, about = () => foes.filter(S => navy(S) && !S.gone && !S.dead), far_ = S => Math.hypot(S.x - here().x, S.z - here().z);
+  const navy = S => !!(FOE[S.foe] && FOE[S.foe].navy), about = () => foes.filter(S => navy(S) && !S.gone && !S.dead), far_ = S => Math.hypot(S.x - here().x, S.z - here().z);
   K.stars = () => clamp(Math.floor(save.heat / 20), 0, 5); K.ships = () => about().filter(S => !S.gh || far_(S) < 450).length; K.is = navy;
   // How many of them may close in on you at once. The rest wait their turn further out
   K.room = () => Math.min(about().filter(S => !S.gh).length, K.stars() > 3 ? 4 : 3);
@@ -18,6 +18,10 @@ const Navy = (() => {
   K.fee = () => FEE[K.stars()]; K.pay = () => { save.heat = 0; save.pardon = 600; next = Math.max(next, 120); warn = 0; toast('Paid. The navy will leave you alone for 10 minutes at sea, unless you go robbing again.') };
   // The navy sank you: they take a share of your purse. Beat a fleet to get it back
   K.caught = () => { const near = foes.some(S => navy(S) && !S.gone && Math.hypot(S.x - me.x, S.z - me.z) < 240); let n = 0; if (near && save.insured) { save.heat = 0; save.pardon = 240; store() } else if (near) { n = Math.floor(Math.min(3000, Math.max(0, purse()) * .15)); save.gold -= n; save.seized += n; save.heat = 0; save.pardon = 240; store() } size = 0; warn = 0; next = 240; return n };
+  // The big fleets hit hard whatever you've built: a ship of the line or a first-rate in the fight means heavier shot, steadier aim and no easy patching up
+  let wt = -9, ww = 0, hitT = -99; const weight = () => { if (clock - wt > 1 || clock < wt) { wt = clock; const l = about(); ww = l.some(S => S.foe === 'flagship') ? 2 : l.some(S => S.foe === 'liner') ? 1 : 0 } return ww };
+  K.bite = S => S && S.foe && navy(S) ? [1, 1.5, 2][weight()] * (weight() ? 1 + .32 * up('hull') : 1) : 1;
+  K.eye = S => navy(S) ? [1, .85, .7][weight()] : 1; K.struck = S => { if (S && S.foe && navy(S) && weight()) hitT = clock }; K.slow = () => clock - hitT < 5 && clock >= hitT ? 1 + .6 * weight() : 1;
   const send = n => {
     const l = FLEET[n].slice(), lv_ = Board.level(), nm = HMS[Math.random() * HMS.length | 0]; if (n > 1 && lv_ > 2) l.push('frigate'); if (n > 2 && lv_ > 4) l.push(n > 3 ? 'liner' : 'frigate'); if (window.Fleet && n > 1) for (let i = Math.min(2, Fleet.peers().filter(p => Math.hypot(p.X - me.x, p.Z - me.z) < 400).length); i-- > 0;) l.push('frigate'); let X = 0, Z = 0, a = 0; for (let k = 0; k < 60; k++) { a = Math.random() * TAU; X = me.x + Math.sin(a) * 340; Z = me.z + Math.cos(a) * 340; if (Math.hypot(X, Z) < WORLD - 40 && Math.hypot(X, Z) > 240 && !islandAt(X, Z, 60)) break }
     l.forEach((k, i) => { const S = spawnFoe(k), o = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 34, b = Math.ceil(i / 2) * 22; S.x = X + Math.cos(a) * o + Math.sin(a) * b; S.z = Z - Math.sin(a) * o + Math.cos(a) * b; S.h = a + Math.PI; S.seek = 1; S.once = 1 }); size = n; lostT = 0; toast(`HMS ${nm}${l.length > 1 ? ` and ${l.length - 1} more` : ''} ha${l.length > 1 ? 've' : 's'} found you! Sink them, outrun them, or make for Harbour Rest.`); drums()

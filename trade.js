@@ -38,8 +38,8 @@ window.Trade = (() => {
   /* ---------- paying in goods. What you're short of, the harbour sells you on the spot ---------- */
   const home = () => { if (!save.isle) return false; const I = islands[save.isle.id], p = here(), d = q => Math.hypot(q.x - I.x, q.z - I.z) < I.R + 50; return d(mode === 'sea' ? p : me) }, kind = K.kind = () => save.isle && WK.find(k => built(k)) || null, yard = g => { const k = kind(); return k && WORKS[k].g === g ? Math.floor(save.isle.wk || 0) : 0 };
   const have = g => get(g) + (home() ? yard(g) : 0), draw = (g, n) => { let k = home() ? Math.min(n, yard(g)) : 0; if (k) save.isle.wk -= k; put(g, get(g) - (n - k)) };
-  K.short = need => save.free ? 0 : Object.entries(need || {}).reduce((a, [g, n]) => a + Math.ceil(Math.max(0, n - have(g)) * K.sells(g)), 0);
-  K.take = need => { if (save.free) return 0; const c = K.short(need); for (const g in need) draw(g, Math.min(need[g], have(g))); save.gold -= c; return c };
+  K.short = need => Object.entries(need || {}).reduce((a, [g, n]) => a + Math.ceil(Math.max(0, n - have(g)) * K.sells(g)), 0);
+  K.take = need => { const c = K.short(need); for (const g in need) draw(g, Math.min(need[g], have(g))); save.gold -= c; return c };
   K.list = need => Object.entries(need || {}).filter(([, n]) => n > 0).map(([g, n]) => `${n} ${GOODS[g].n.toLowerCase()}`).join(', ').replace(/, ([^,]*)$/, ' and $1');
   K.says = need => { const l = K.list(need); if (!l) return ''; const s = K.short(need); return ` Takes ${l}.${s ? ` The price includes ${num(s)} gold for what you’re short of.` : ' You have it all.'}` };
   const UPM = { hull: 'planks', pump: 'planks', fix: 'planks', hold: 'planks', sail: 'cloth', turn: 'cloth' }, AMT = { planks: [0, 0, 60, 140, 260], cloth: [0, 0, 30, 65, 120], iron: [0, 0, 18, 42, 80] };
@@ -50,13 +50,13 @@ window.Trade = (() => {
   // One patch at sea. Iron and canvas do the job best; planks will stand in for either
   K.patch = v => { const k = v.k; let n = K.heft(); if (metal(k)) { if (save.goods.iron > 0) { save.goods.iron--; return } n *= 2 } else if (sail(k) && save.goods.cloth > 0) { save.goods.cloth--; return } save.planks = Math.max(0, save.planks - n) };
   K.refit = () => { // she's put right in port: holes, and the wear of every minute at sea
-    if (save.free) { save.wear = 0; return '' } let w = 0, m = 0, c = 0; const h = K.heft(); for (let i = 0; i < N; i++) if (me.des.t[i] && !me.t[i]) { const k = me.des.t[i]; metal(k) ? m++ : sail(k) ? c++ : w++ }
+    let w = 0, m = 0, c = 0; const h = K.heft(); for (let i = 0; i < N; i++) if (me.des.t[i] && !me.t[i]) { const k = me.des.t[i]; metal(k) ? m++ : sail(k) ? c++ : w++ }
     const wear = Math.min(20, save.wear || 0); const all = size(), hard = mt / all, tear = wear * h * h * .9; let p = w * h + Math.round(tear * (1 - hard)); m += Math.round(tear * hard * .4); save.wear = 0; if (h < 3) p = Math.max(0, p - (h === 1 ? 40 : 25)); const need = {}; if (p) need.planks = p; if (m) need.iron = m; if (c) need.cloth = c; const l = K.list(need); let t = ' Ship repaired.';
     if (l) { const s = K.short(need), can = Math.floor(Math.min(Math.max(0, purse()), means() * .1)); // never more than a tenth of your gold, so a bad day can't ruin you
       if (s > can) { for (const g in need) draw(g, Math.min(need[g], have(g))); save.gold -= can; t = ` The refit took ${l}. You paid ${num(can)} gold towards what you didn’t have, and the harbour let the rest go.` } else { K.take(need); t = ` The refit took ${l}${s ? `, with ${num(s)} gold for what you didn’t have` : ', all from your own stores'}.` } }
     if (save.planks < FREE) save.planks = FREE; return t };
   // Raising a sunken ship costs more the bigger she is, but never more than 8% of your gold. Half the goods aboard are lost
-  K.raise = ins => { save.wear = 0; if (save.free) return ''; let lost = 0; if (!ins) for (const g of ['planks', 'iron', 'cloth']) { const n = Math.floor(spare(g) / 2); put(g, get(g) - n); lost += n } if (save.planks < FREE) save.planks = FREE; const c = ins ? 0 : Math.floor(Math.min(size() * .35 * K.heft(), means() * (means() < 5000 ? .05 : .08), Math.max(0, purse()))); save.gold -= c; return `${c ? ` Raising her cost ${num(c)} gold.` : ''}${lost ? ' Half the goods aboard were lost.' : ''}` };
+  K.raise = ins => { save.wear = 0; let lost = 0; if (!ins) for (const g of ['planks', 'iron', 'cloth']) { const n = Math.floor(spare(g) / 2); put(g, get(g) - n); lost += n } if (save.planks < FREE) save.planks = FREE; const c = ins ? 0 : Math.floor(Math.min(size() * .35 * K.heft(), means() * (means() < 5000 ? .05 : .08), Math.max(0, purse()))); save.gold -= c; return `${c ? ` Raising her cost ${num(c)} gold.` : ''}${lost ? ' Half the goods aboard were lost.' : ''}` };
   K.raiseCost = () => Math.floor(Math.min(size() * .35 * K.heft(), means() * (means() < 5000 ? .05 : .08), Math.max(0, purse())));
 
   /* ---------- your own works ---------- */

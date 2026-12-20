@@ -16,28 +16,28 @@ const WHITE = [1, 1, 1];
 
 // full: solid cube for culling and walking. tight: keeps water out.
 const B = [null,
-  { n: 'Plank', m: .55, hp: 1, full: 1, tight: 1, tint: 1, tile: 0, d: 'The basic hull block. Takes any paint.' },
-  { n: 'Log', m: .6, hp: 1.6, full: 1, tight: 1, tint: 1, tile: 1, d: 'Tougher than plank, a little heavier.' },
-  { n: 'Slope', m: .3, hp: 1, tight: 1, tint: 1, rot: 1, d: 'Ramp you can walk up. Good for stairs and roofs.' },
-  { n: 'Keel slope', m: .3, hp: 1, tight: 1, tint: 1, rot: 1, d: 'Upside-down slope for bows and bellies.' },
-  { n: 'Half slab', m: .28, hp: 1, tight: 1, tint: 1, d: 'Half-height deck.' },
+  { n: 'Plank', fee: 1, m: .55, hp: 1, full: 1, tight: 1, tint: 1, tile: 0, d: 'The basic hull block. Takes any paint.' },
+  { n: 'Log', fee: 1.5, m: .6, hp: 1.6, full: 1, tight: 1, tint: 1, tile: 1, d: 'Tougher than plank, a little heavier.' },
+  { n: 'Slope', fee: 1, m: .3, hp: 1, tight: 1, tint: 1, rot: 1, d: 'Ramp you can walk up. Good for stairs and roofs.' },
+  { n: 'Keel slope', fee: 1, m: .3, hp: 1, tight: 1, tint: 1, rot: 1, d: 'Upside-down slope for bows and bellies.' },
+  { n: 'Half slab', fee: .5, m: .28, hp: 1, tight: 1, tint: 1, d: 'Half-height deck.' },
   { n: 'Iron plate', m: 1.5, hp: 4, full: 1, tight: 1, tint: 0, tile: 3, cost: 8, d: 'Shrugs off cannonballs, but it is heavy.' },
-  { n: 'Window', m: .35, hp: .6, tight: 1, glass: 1, full: 0, solid: 1, d: 'Glass. Keeps the sea out until it is hit.' },
-  { n: 'Mast', m: .3, hp: 1.6, tint: 1, d: 'Holds sails up. Shoot one out and what it carries falls.' },
-  { n: 'Sail', m: .04, hp: .5, tint: 1, rot: 1, d: 'More sail, more speed. Paint pixel art on it.' },
-  { n: 'Railing', m: .1, hp: .6, tint: 1, d: 'Fence that joins up with its neighbours.' },
-  { n: 'Ladder', m: .05, hp: .6, tint: 1, rot: 1, d: 'Climb it by walking into it.' },
+  { n: 'Window', fee: 2, m: .35, hp: .6, tight: 1, glass: 1, full: 0, solid: 1, d: 'Glass. Keeps the sea out until it is hit.' },
+  { n: 'Mast', fee: 2, m: .3, hp: 1.6, tint: 1, d: 'Holds sails up. Shoot one out and what it carries falls.' },
+  { n: 'Sail', fee: 1, m: .04, hp: .5, tint: 1, rot: 1, d: 'More sail, more speed. Paint pixel art on it.' },
+  { n: 'Railing', fee: .5, m: .1, hp: .6, tint: 1, d: 'Fence that joins up with its neighbours.' },
+  { n: 'Ladder', fee: 1, m: .05, hp: .6, tint: 1, rot: 1, d: 'Climb it by walking into it.' },
   { n: 'Cannon', m: 1.8, hp: 2, rot: 1, cost: 60, gun: 1, d: 'Faces outboard on its own. R turns it.' },
   { n: 'Long gun', m: 2.8, hp: 2, rot: 1, cost: 150, gun: 2, d: 'Longer range, and it punches bigger holes.' },
   { n: 'Helm', m: .4, hp: 99, rot: 1, tint: 1, d: 'You steer from here. One per ship.' },
-  { n: 'Lantern', m: .1, hp: .6, d: 'Lights the deck after dark.' },
-  { n: 'Cargo crate', m: .4, hp: 1, full: 1, tile: 6, d: 'Each one stows two more pieces of loot.' },
-  { n: 'Flag', m: .05, hp: .5, tint: 1, d: 'Flies your own flag, once you draw one under Flag in the port shop.' },
+  { n: 'Lantern', fee: 3, m: .1, hp: .6, d: 'Lights the deck after dark.' },
+  { n: 'Cargo crate', fee: 10, m: .4, hp: 1, full: 1, tile: 6, d: 'Each one stows two more pieces of loot.' },
+  { n: 'Flag', fee: 5, m: .05, hp: .5, tint: 1, d: 'Flies your own flag, once you draw one under Flag in the port shop.' },
   { n: 'Steam engine', m: 5, hp: 3, rot: 1, full: 0, solid: 1, tight: 1, cost: 220, d: 'Pushes the ship whatever the wind does.' },
   { n: 'Gold block', m: 1.4, hp: 2, full: 1, tight: 1, tile: 7, cost: 12, d: 'Pure showing off.' },
-  { n: 'Figurehead', m: .5, hp: 1.5, rot: 1, tint: 1, d: 'Sea dragon for the bow.' },
-  { n: 'Glow crystal', m: .3, hp: 1, full: 1, tight: 1, tint: 1, glow: 1, tile: 8, d: 'Shines in whatever colour you paint it.' },
-  { n: 'Cork', m: .1, hp: .5, full: 1, tight: 1, tile: 9, d: 'Very light. Floats even when the hull is full of holes.' },
+  { n: 'Figurehead', fee: 25, m: .5, hp: 1.5, rot: 1, tint: 1, d: 'Sea dragon for the bow.' },
+  { n: 'Glow crystal', fee: 6, m: .3, hp: 1, full: 1, tight: 1, tint: 1, glow: 1, tile: 8, d: 'Shines in whatever colour you paint it.' },
+  { n: 'Cork', fee: 3, m: .1, hp: .5, full: 1, tight: 1, tile: 9, d: 'Very light. Floats even when the hull is full of holes.' },
   { n: 'Carronade', m: 2.2, hp: 2, rot: 1, cost: 260, gun: 3, d: 'Short and brutal. Smashes hulls up close, but drops shot in the sea past 100 m.' },
   { n: 'Swivel gun', m: .5, hp: 1, rot: 1, cost: 140, gun: 4, d: 'Small shot, loaded in about a second. Swings wider than other guns.' },
   { n: 'Mortar', m: 3.4, hp: 2, rot: 1, cost: 650, gun: 5, d: 'Lobs bombs high over walls and waves. Slow to load, and they burst when they land.' },
@@ -193,8 +193,8 @@ function floodAt(t, k, wet) {
 const airAt = (t, k) => { const w = new Uint8Array(N); floodAt(t, k, w); let n = 0; for (let i = 0; i < k * W * L; i++) if (!w[i] && !(t[i] && B[t[i]].tight)) n++; return n };
 const clamp_ = (a, b, c) => Math.max(b, Math.min(c, a));
 function hydro(t) {
-  let mass = 0, mx = 0, mz = 0, my = 0, n = 0, sails = 0, eng = 0, crates = 0, helm = -1, guns = [], len0 = L, len1 = 0, w0 = W, w1 = 0, cost = 0, hull = 0; const poles = new Map();
-  for (let i = 0; i < N; i++) { const k = t[i]; if (!k) continue; const b = B[k], y = i / (W * L) | 0, j = i % (W * L), x = j % W, z = j / W | 0; n++; mass += b.m; mx += b.m * x; mz += b.m * z; my += b.m * y; cost += b.cost || 0; if (b.tight) hull++; if (k === T.sail) sails++; if (k === T.mast) poles.set(j, (poles.get(j) || 0) + 1); if (k === T.engine) eng++; if (k === T.crate) crates++; if (k === T.helm) helm = i; if (b.gun) guns.push(i); if (b.tight && y < 6) { len0 = Math.min(len0, z); len1 = Math.max(len1, z); w0 = Math.min(w0, x); w1 = Math.max(w1, x) } }
+  let fee = 0, mass = 0, mx = 0, mz = 0, my = 0, n = 0, sails = 0, eng = 0, crates = 0, helm = -1, guns = [], len0 = L, len1 = 0, w0 = W, w1 = 0, cost = 0, hull = 0; const poles = new Map();
+  for (let i = 0; i < N; i++) { const k = t[i]; if (!k) continue; const b = B[k], y = i / (W * L) | 0, j = i % (W * L), x = j % W, z = j / W | 0; n++; mass += b.m; mx += b.m * x; mz += b.m * z; my += b.m * y; fee += b.fee || 0; cost += b.cost || 0; if (b.tight) hull++; if (k === T.sail) sails++; if (k === T.mast) poles.set(j, (poles.get(j) || 0) + 1); if (k === T.engine) eng++; if (k === T.crate) crates++; if (k === T.helm) helm = i; if (b.gun) guns.push(i); if (b.tight && y < 6) { len0 = Math.min(len0, z); len1 = Math.max(len1, z); w0 = Math.min(w0, x); w1 = Math.max(w1, x) } }
   const wet = new Uint8Array(N), D = [0]; let draft = -1, rim = HL, lv = 0;
   for (let k = 1; k <= HL; k++) { D[k] = floodAt(t, k, wet); if (draft < 0 && D[k] >= mass && mass > 0) { draft = k - 1 + (mass - D[k - 1]) / Math.max(.01, D[k] - D[k - 1]); if (D[k] === D[k - 1]) draft = k - 1; lv = k } if (draft >= 0 && D[k] < D[k - 1]) { rim = k - 1; break } }
   const floats = draft >= 0, col = new Uint8Array(W * L * 4); let bx = 0, bz = 0, bn = 0;
@@ -208,7 +208,7 @@ function hydro(t) {
   // Sail only pulls as hard as the masts can carry, and engines crowd each other out. Masts side by side count as one
   const up_ = []; for (const [j, c] of [...poles].sort((a, b) => b[1] - a[1])) if (c > 3 && !up_.some(q => Math.abs(q[0] % W - j % W) < 3 && Math.abs((q[0] / W | 0) - (j / W | 0)) < 3)) up_.push([j, c]); const carry = up_.reduce((a, q) => a + Math.min(16, q[1]) * 7, 0), push = (Math.min(sails, carry) + Math.max(0, sails - carry) * .08) * .5, steam = (eng <= 4 ? eng : 4 + 8 * (1 - Math.exp((4 - eng) / 14))) * 8, pull = Math.max(push, steam - 32) + Math.min(32, steam) + .35 * Math.min(push, Math.max(0, steam - 32));
   const front = wid * Math.max(.6, dr) * .55 + mass * .022 * Math.pow(Math.max(900, mass) / 900, .8) + len * .05, top = Math.min(19, 2 + 5.2 * Math.sqrt(pull / front));
-  return { n, masts: up_.length, carry, push, steam, mass, cost, hull, sails, eng, crates, helm, guns, floats, draft, rim, free: floats ? rim - draft : 0, col, len, wid, front,
+  return { n, fee: Math.round(fee), masts: up_.length, carry, push, steam, mass, cost, hull, sails, eng, crates, helm, guns, floats, draft, rim, free: floats ? rim - draft : 0, col, len, wid, front,
     top: sails + eng ? top : 1, turn: .62 * Math.pow(13 / Math.max(7, len), .7) * Math.pow(170 / Math.max(90, mass), .2) * Math.pow(900 / Math.max(900, mass), .35), pick: clamp_(Math.pow(420 / Math.max(90, mass), .35), .55, 1.25), hold: 3 + crates * 2,
     lx: n && bn ? mx / mass - bx / bn : 0, lz: n && bn ? mz / mass - bz / bn : 0 };
 }
