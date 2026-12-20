@@ -60,7 +60,7 @@ function offers() { const isl = () => { let i; do i = 1 + (Math.random() * (NI -
 let board = null;
 function jobHit(t) { const j = save.job; if (!j || j.t !== t) return; j.have++; if (j.have >= j.need) { save.gold += j.pay; save.job = null; SFX.coin(); toast(`${JOBN[j.t]} done. ${j.pay} gold paid.`) } else toast(`${JOBN[j.t]}: ${j.have} of ${j.need}`); store() }
 const jobText = () => { const j = save.job; if (!j) return ''; return `${JOBN[j.t]}: ${j.t === 'cargo' ? `${islands[j.isl].name}, ${Math.floor(j.left / 60)}:${String(Math.floor(j.left % 60)).padStart(2, '0')} left` : j.isl ? islands[j.isl].name : `${j.have} of ${j.need}`}` };
-function onSunk(S) { Navy.sank(S); if (S.foe === 'trader') { save.fine += 120; toast('The harbour will fine you 120 gold for sinking a trader') } else quiet = clock + 22; jobHit({ raider: 'raid', marauder: 'hunt', dread: 'dread' }[S.foe]) }
+function onSunk(S) { Navy.sank(S); if (S.foe === 'dread') save.feats.dread++; if (S.foe === 'trader') { save.fine += 120; toast('The harbour will fine you 120 gold for sinking a trader') } else quiet = clock + 22; jobHit({ raider: 'raid', marauder: 'hunt', dread: 'dread' }[S.foe]) }
 
 /* ---------- enemy judgement: who fights, who waits, who runs ---------- */
 let quiet = 0;
@@ -110,7 +110,7 @@ function readBottle() { const m = addMark(); if (!m) return; m.val = Math.round(
 
 /* ---------- hooks used by the main loop ---------- */
 function worldAction() { // extra things E can do
-  const isle = isleAction(); if (isle) return isle;
+  const isle = isleAction(); if (isle) return isle; const fun = window.Show && Show.action(); if (fun) return fun;
   const j = save.job, p = here(); if (j && j.t === 'cargo') { const I = islands[j.isl]; if (Math.hypot(I.x - p.x, I.z - p.z) < I.R + 38 && (pl.mode === 'land' || me.v < 4)) return { l: `Deliver the spice for ${j.pay} gold`, f: () => jobHit('cargo') } }
   if (pl.mode === 'helm' && me.v < 3.5 && save.gold - charge(me.full) >= 40) for (const S of foes) if (S.foe === 'trader' && !S.gone && !(S.angry > clock) && clock > (S.sold || 0) && Math.hypot(S.x - me.x, S.z - me.z) < 36) return { l: 'Trade: 30 planks and 3 bananas for 40 gold', f: () => { save.gold -= 40; save.planks = Math.min(200, save.planks + 30); save.food = Math.min(12, save.food + 3); S.sold = clock + 90; SFX.coin(); toast('Fair winds, says the trader') } }; return null
 }

@@ -69,7 +69,7 @@ function useItem() {
   else if (it === 'Banana') { if (save.food > 0) { if (pl.hp >= 100) { toast('You’re not hungry'); cdI = clock + 1; return } save.food--; cdI = clock + 1.25; doAct('eat', 1.2); for (const ms of [380, 720]) setTimeout(() => noise(900, 400, .1, .25), ms); setTimeout(() => pl.hp = Math.min(100, pl.hp + 40), 800) } else { cdI = clock + 1; toast('No bananas left. Palm trees have them.') } }
 }
 // Called every step: holding the button keeps swinging, digging or playing
-function holdItem(dt) { const ok = pl.use && !Decor.on && onFoot() && !pl.carry && mode === 'sea', it = ITEMS[pl.item].n; if (ok && (it === 'Cutlass' || it === 'Shovel') && clock >= cdI) useItem(); if (ok && it === 'Concertina') playTune(dt); else if (tuneOn) stopTune() }
+function holdItem(dt) { const ok = pl.use && !Decor.on && !(window.Show && Show.held()) && onFoot() && !pl.carry && mode === 'sea', it = ITEMS[pl.item].n; if (ok && (it === 'Cutlass' || it === 'Shovel') && clock >= cdI) useItem(); if (ok && it === 'Concertina') playTune(dt); else if (tuneOn) stopTune() }
 
 /* ---------- concertina ---------- */
 // Drunken Sailor is a traditional shanty; the other two tunes were written for Blockwake. Notes are [pitch, beats].

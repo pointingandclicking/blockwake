@@ -27,7 +27,7 @@ const Navy = (() => {
     if (n > shown && save.sunk >= SEA_LEGS) toast(`Wanted: ${n} of 5. ${save.heat <= fl ? 'The navy has heard how much gold you carry.' : 'The navy has heard what you did.'}`); shown = n;
     const mine = about().filter(S => !S.gh);
     if (size) {
-      if (!mine.length) { if (about().length) return; const g = 100 * size * size, b = save.seized; save.gold += g + b; if (b && typeof Net !== 'undefined') Net.skip(b); save.seized = 0; K.add(-25); toast(`${size > 4 ? 'You beat the armada!' : 'You beat the navy!'} +${g} gold${b ? `, and you took back the ${b} they seized` : ''}.`); SFX.coin(); size = 0; next = 280 - n * 20; store(); return }
+      if (!mine.length) { if (about().length) return; const g = 100 * size * size, b = save.seized; save.gold += g + b; if (b && typeof Net !== 'undefined') Net.skip(b); save.seized = 0; K.add(-25); if (size > 4) save.feats.arm++; toast(`${size > 4 ? 'You beat the armada!' : 'You beat the navy!'} +${g} gold${b ? `, and you took back the ${b} they seized` : ''}.`); SFX.coin(); size = 0; next = 280 - n * 20; store(); return }
       const gone = mine.every(S => far_(S) > 430), on = mine.some(S => S.held > clock || stand() === S); lostT = !on && (gone || home) ? lostT + dt : 0; if (lostT > (home ? 14 : 9)) recall(home ? 'The navy won’t fight under the harbour’s guns. They’ve turned back.' : 'You lost them. The navy has turned back.'); return
     }
     if (mine.length) { if (mine.every(S => far_(S) > 520 || home)) { lostT += dt; if (lostT > 14) recall('The navy has turned back.') } return } // a friend's fight that was handed to you
