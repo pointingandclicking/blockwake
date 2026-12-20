@@ -1,0 +1,44 @@
+'use strict';
+/* Blockwake crew on show: the carpenter patching your hull where everyone can see, your hired hands and any boarders drawn on your ship for other captains,
+   helping a friend fight off boarders, and hacking through a deck to get at the crew hiding under it */
+const Crew = (() => {
+  const K = {}, SH = new V3(W / 2, 0, L / 2), at = (m, p) => m.position.set(p.x - W / 2, p.y, p.z - L / 2);
+  /* ---------- the carpenter ---------- */
+  let car = null, job = null, idle = 0, boyT = 4, hint = 0;
+  const carp = () => { if (!car) { car = person({ coat: [.42, .3, .2], apron: [.78, .66, .45], hat: [.5, .38, .22], hair: [.3, .2, .12], beard: 1 }); car.visible = false } if (car.parent !== me.g) me.g.add(car); return car };
+  K.patched = v => { const m = carp(); const from = m.visible ? m.position.clone().add(SH) : (me.helm ? new V3(me.helm.x + .5, me.helm.y, me.helm.z + .5) : v.clone()); job = { from, to: new V3(v.x, Math.floor(v.y) + 1, v.z), t: 0 }; idle = 12; m.visible = mode === 'sea' };
+  // No carpenter hired? A ship's boy still patches the worst of it, slowly, as long as there are planks aboard
+  K.step = dt => {
+    if (mode === 'sea' && !me.dead && !has('fix') && pl.mode !== 'land' && me.broken().length && save.planks > 10 + Trade.heft() && (boyT -= dt) < 0) { boyT = 4 * Board.underFire(); const p = me.repair(); if (p) { Trade.patch(p); SFX.hammer(); K.patched(p) } }
+    if (car && car.visible) { const u = car.userData; if (job) { job.t += dt; const k = clamp(job.t / .7, 0, 1); at(car, job.from.clone().lerp(job.to, eio(k))); car.position.y += Math.abs(Math.sin(k * Math.PI)) * .5; car.rotation.y = Math.atan2(job.to.x - job.from.x, job.to.z - job.from.z) || car.rotation.y; const h = k >= 1 ? Math.sin(job.t * 14) : 0; u.r.rotation.x = k >= 1 ? -1.6 + h * .7 : 0; u.l.rotation.x = k >= 1 ? -.6 : 0; if (job.t > 1.9) job = null } else { idleP(car, clock); if ((idle -= dt) < 0 || mode !== 'sea') car.visible = false } }
+    chops(dt); for (const p of window.Live ? Live.peers.values() : []) draw(p, dt)
+  };
+  /* ---------- telling other captains who is aboard ---------- */
+  const r1 = v => Math.round(v * 10) / 10; let sent = '', sentT = 0;
+  const boarders = () => Board.men.filter(o => o.on === me && !o.lp);
+  K.pack = t => { if (t - sentT < .45) return null; const c = car && car.visible ? [r1(car.position.x + W / 2), r1(car.position.y), r1(car.position.z + L / 2), job && job.t > .7 ? 1 : 0] : 0, mt = Mates.list.filter(f => f.where === 'deck' && f.S === me && !f.down && f.m.visible).map(f => [r1(f.p.x), r1(f.p.y), r1(f.p.z), r1(f.yaw || 0)]), bd = boarders().map(o => [r1(o.p.x), r1(o.p.y), r1(o.p.z), o.kind === 'gun' ? 1 : o.cap ? 2 : 0]), s = JSON.stringify([c, mt, bd]); if (s === sent && t - sentT < 4) return null; sent = s; sentT = t; return [c, mt.slice(0, 12), bd.slice(0, 16)] };
+  const num = (v, lo, hi) => Number.isFinite(+v) ? clamp(+v, lo, hi) : lo, pos = a => Array.isArray(a) ? new V3(num(a[0], 0, W), num(a[1], 0, 60), num(a[2], 0, L)) : null;
+  K.got = (p, w) => { if (!Array.isArray(w)) return; p.cw = { c: Array.isArray(w[0]) ? [pos(w[0]), !!w[0][3]] : null, m: (Array.isArray(w[1]) ? w[1] : []).slice(0, 12).map(a => [pos(a), num(a[3], -10, 10)]), b: (Array.isArray(w[2]) ? w[2] : []).slice(0, 16).map(a => [pos(a), a[3] | 0]), at: clock } };
+  const pool = (p, k, n, mk) => { const P = p.cwm || (p.cwm = { c: [], m: [], b: [] }), a = P[k]; while (a.length < n) a.push(mk()); for (const m of a) { if (m.parent !== p.S.g) p.S.g.add(m); m.visible = false } return a };
+  function draw(p, dt) {
+    const w = p.cw; if (!p.S || !w) return; const live = clock - w.at < 9 && p.S.g.visible && p.seen !== false;
+    const c = pool(p, 'c', 1, () => person({ coat: [.42, .3, .2], apron: [.78, .66, .45], hat: [.5, .38, .22], beard: 1 }))[0]; if (live && w.c && w.c[0]) { c.visible = true; at(c, w.c[0]); w.c[1] ? (c.userData.r.rotation.x = -1.6 + Math.sin(clock * 14) * .7) : idleP(c, clock) }
+    const ms = pool(p, 'm', w.m.length, () => rogue({ kind: 'sword', coat: [.2, .34, .6], hat: 1 })); if (live) w.m.forEach(([q, y], i) => { const m = ms[i]; if (!q) return; m.visible = true; at(m, q); m.rotation.y = y });
+    const bs = pool(p, 'b', w.b.length, () => puppet(RGB[4], 'sword')); if (live) w.b.forEach(([q], i) => { const m = bs[i]; if (!q) return; m.visible = true; at(m, q); m.position.y += Math.abs(Math.sin(clock * 6 + i)) * .05 });
+    if (live && w.b.length && !p.warned) { p.warned = clock + 60; toast(`${p.name} has been boarded! Get aboard and help fight them off.`) } if (p.warned && clock > p.warned) p.warned = 0
+  }
+  /* ---------- helping a friend: blows on their boarders go to their game ---------- */
+  const near = (o, d, reach) => { for (const p of Live.peers.values()) { const w = p.cw; if (!w || !w.b.length || !p.S || clock - w.at > 9) continue; for (let i = 0; i < w.b.length; i++) { const q = w.b[i][0]; if (!q) continue; const v = p.S.toW(q.clone().add(_v.set(0, .95, 0))), x = v.x - o.x, y = v.y - o.y, z = v.z - o.z; if (reach(x, y, z, d)) return { p, i, v } } } return null };
+  const send = (p, i, n) => { Live.tell('h', { to: p.tag, k: 'm', i, n: Math.round(n * 10) / 10 }); for (let k = 0; k < 7; k++) puff(..._v.copy(p.S.toW(p.cw.b[i][0].clone().add(_v2.set(0, 1, 0)))).toArray(), rr(3), 2 + Math.random() * 2, rr(3), .14, .8, [.93, .92, .84], 12); SFX.crack(.5) };
+  K.slash = d => { if (!window.Live) return false; const h = near(cam.position, d, (x, y, z, d) => { const r = Math.hypot(x, z); return r < 2.8 && Math.abs(y) < 2.2 && (x * d.x + z * d.z) / (r * Math.hypot(d.x, d.z) || 1) > .5 }); if (!h) return false; send(h.p, h.i, 1.5 * (1 + .4 * Market.gear('sword'))); return true };
+  K.ray = (o, d, max) => { if (!window.Live) return max; let best = null, t = max; for (const p of Live.peers.values()) { const w = p.cw; if (!w || !p.S || clock - w.at > 9) continue; w.b.forEach(([q], i) => { if (!q) return; const v = p.S.toW(q.clone().add(_v.set(0, .95, 0))), x = v.x - o.x, y = v.y - o.y, z = v.z - o.z, k = x * d.x + y * d.y + z * d.z; if (k > 0 && k < t && Math.hypot(x - d.x * k, (y - d.y * k) * .55, z - d.z * k) < .55) { t = k; best = [p, i] } }) } if (best) setTimeout(() => send(best[0], best[1], 1.3 * (1 + .2 * Market.gear('gun'))), t * 6); return t };
+  const tok = {}; K.helped = (p, m) => { if (!m || m.to !== Live.tag || !(p.d < 90)) return; const q = tok[p.tag] || (tok[p.tag] = { n: 4, t: clock }); q.n = Math.min(4, q.n + (clock - q.t) * 2.5); q.t = clock; if (q.n < 1) return; q.n--; const o = boarders()[m.i | 0]; if (!o) return; Board.hurt(o, clamp(+m.n || 0, 0, 4), 0, 0); if (o.hp <= 0 && clock > (p.thx || 0)) { p.thx = clock + 20; toast(`${p.name} cut down one of the boarders`) } };
+  /* ---------- hacking through a deck ---------- */
+  // With a cutlass, looking down at the deck of an enemy's ship you're standing on. Captains' ships only while both black flags are up
+  K.chop = d => { const S = stand(); if (S === me || d.y > -.3 || pl.mode !== 'deck') return false; const o = cam.position; for (let t = .3; t < 2.6; t += .1) { const w = _v.set(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t), i = S.cell(S.toL(w.clone())); if (i < 0 || !S.t[i]) continue; if (S.t[i] === T.helm) return false; if (S.peer) { if (!Board.ball(S.peer, i, .8)) { if (clock > hint) { hint = clock + 8; toast(Board.why(S.peer)) } return true } } else S.hit(i, .8, w.clone()); SFX.crack(.7); for (let k = 0; k < 6; k++) puff(w.x, w.y, w.z, rr(3), 2 + Math.random() * 3, rr(3), .15, 1, RGB[0], 12); if (clock > hint) { hint = clock + 30; toast('Hacking through her deck. Keep at it to break through to whoever is hiding below.') } return true } return false };
+  // Boarders on your ship do the same if you hide below them, and your hired hands cut down to an enemy crew that won't come up
+  let chopT = 0; function chops(dt) { if ((chopT -= dt) > 0 || mode !== 'sea') return; chopT = 2.4; const you = pl.mode === 'deck' && stand() === me ? pl.p : null;
+    if (you) for (const o of boarders()) if (o.p.y > you.y + 1.6 && Math.hypot(o.p.x - you.x, o.p.z - you.z) < 4) { const i = me.cell(_v.set(o.p.x, o.p.y - .5, o.p.z)); if (i >= 0 && me.t[i] && me.t[i] !== T.helm) { me.hit(i, 1.2, me.toW(_v2.set(o.p.x, o.p.y, o.p.z).sub(SH).add(SH))); SFX.crack(.8); if (clock > hint) { hint = clock + 20; toast('The boarders are hacking through the deck to get at you!') } break } }
+    for (const f of Mates.list) { if (f.where !== 'deck' || f.S === me || !f.S || f.down || f.S.peer && !Board.hot()) continue; const S = f.S, foe = Board.men.find(o => o.on === S && o.home === S && o.p.y < f.p.y - 1.6 && Math.hypot(o.p.x - f.p.x, o.p.z - f.p.z) < 6); if (!foe) continue; const i = S.cell(_v.set(f.p.x, f.p.y - .5, f.p.z)); if (i >= 0 && S.t[i] && S.t[i] !== T.helm) { S.hit(i, 1.1, null); SFX.crack(.6 * far(S.g.position)) } } }
+  return K
+})();
