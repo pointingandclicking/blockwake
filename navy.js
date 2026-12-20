@@ -31,7 +31,7 @@ const Navy = (() => {
       const gone = mine.every(S => far_(S) > 430), on = mine.some(S => S.held > clock || stand() === S); lostT = !on && (gone || home) ? lostT + dt : 0; if (lostT > (home ? 14 : 9)) recall(home ? 'The navy won’t fight under the harbour’s guns. They’ve turned back.' : 'You lost them. The navy has turned back.'); return
     }
     if (mine.length) { if (mine.every(S => far_(S) > 520 || home)) { lostT += dt; if (lostT > 14) recall('The navy has turned back.') } return } // a friend's fight that was handed to you
-    if ((next -= dt) > 0 && !warn) return; if (n < 1 || save.sunk < SEA_LEGS || me.dead || clock < quiet || Kraken.on || Math.hypot(p.x, p.z) < 260 || foes.some(S => S.seek && !S.gone) || about().length) { if (warn) { warn = 0; next = 30 } return }
+    if ((next -= dt) > 0 && !warn) return; if (n < 1 || save.sunk < SEA_LEGS || me.dead || clock < quiet || Kraken.on || Fort.near(p) || Math.hypot(p.x, p.z) < 260 || foes.some(S => S.seek && !S.gone) || about().length) { if (warn) { warn = 0; next = 30 } return }
     if (!warn) { warn = clock + 30; toast(`${SAY[n]} looking for you. ${n > 2 ? 'Get ready for a fight, or run for Harbour Rest.' : 'You have about 30 seconds.'}`); SFX.horn() } else if (clock > warn) { warn = 0; send(n) }
   };
   K.test = n => { save.heat = n * 20; next = 0; warn = 0; send(n) };

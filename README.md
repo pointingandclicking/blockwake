@@ -53,6 +53,8 @@ Email sign-in is off by default, because Supabase's built-in sender only deliver
 | `town.js` | Harbour Rest on foot, its people, and tying up at a quay |
 | `market.js` | Each townsperson's counter: goods, gear, the vault, maps, the daily order |
 | `trade.js` | Planks, iron, canvas and fire shot: prices, refits, island works, camps and the captains' market |
+| `mates.js` | Hired fighters, and the jointed pirate figures |
+| `fort.js` | Blackrib Fort: the garrison, waves, boss and sharing the fight between captains |
 | `casino.js` | Visiting and running casinos, betting |
 | `live.js` | Other captains' ships and people, waving, and chat |
 | `fleet.js` | One set of enemies for nearby captains: who runs each one, hits, handovers, islands and guests |

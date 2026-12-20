@@ -94,10 +94,10 @@ window.Fleet = (() => {
   F.isleUI = () => { const t = `Your island: ${MODES[F.guests()]}`; for (const k of ['hIsle', 'pIsle']) { $(k).hidden = k === 'hIsle' ? !(nearIsle() && mode === 'sea') : !save.isle; setT(k, t) } }; $('hIsle').onclick = $('pIsle').onclick = F.welcome;
   const at_ = (id, x, z) => { const I = islands[id]; return I && Math.hypot(I.x - x, I.z - z) < I.R + 75 };
   // Nobody can hurt, or be hurt by, a captain who's a guest at an island, or fighting the kraken alongside others
-  F.safe = (p, x, z) => { if (Kraken.truce(x, z)) return true; if (save.isle && at_(save.isle.id, x, z) && (!F.guests() || F.guests() === 1 && p && p.mate)) return true; if (window.Isles) for (const o of Isles.all.values()) if (Isles.owner(o.id) && at_(o.id, x, z) && (p && p.tag === o.tag ? Isles.mode(o) < 2 : Isles.welcome(o, p))) return true; return false };
+  F.safe = (p, x, z) => { if (Kraken.truce(x, z) || Fort.truce(x, z)) return true; if (save.isle && at_(save.isle.id, x, z) && (!F.guests() || F.guests() === 1 && p && p.mate)) return true; if (window.Isles) for (const o of Isles.all.values()) if (Isles.owner(o.id) && at_(o.id, x, z) && (p && p.tag === o.tag ? Isles.mode(o) < 2 : Isles.welcome(o, p))) return true; return false };
   F.target = (x, z) => { const q = nearest({ x, z }, 125, p => act_(p) && Board.foeCap(p)); return q && q.p };
   function isle(p, i) { const id = i && Number.isInteger(i.id) && islands[i.id] && i.id > 0 ? i.id : 0, sig = id; p.isle = id ? { id, g: fin(i.g, 0, 2) | 0 } : null; p.isleSig = sig; if (id && window.Isles) Isles.hint({ isle: id, tag: p.tag, name: p.name, crew: p.crewName, built: i.b, guest: i.g, mate: p.mate, flag: p.flag || '', deco: i.d }) }
-  F.left = () => { };
+  F.left = p => Fort.left(p);
   const visits = () => F.isleUI();
   return F
 })();

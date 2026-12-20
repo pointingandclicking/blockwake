@@ -34,7 +34,7 @@ const lamp = new THREE.PointLight(0xffc870, 0, 34, 1.6); scene.add(lamp);
 const WAVES = [[.8, .6, .105, .34, .95], [-.5, .86, .16, .2, 1.25], [.98, -.17, .23, .12, 1.6], [-.2, -.98, .05, .5, .62]];
 let seaT = 0, calm = 1;
 const waveH = (x, z) => { let h = 0; for (const w of WAVES) h += Math.sin((x * w[0] + z * w[1]) * w[2] + seaT * w[4]) * w[3]; let a = 1; for (const i of seaU.isl.value) a = Math.min(a, Math.max(0, (Math.hypot(x - i.x, z - i.y) - i.z) / 50)); return h * calm * (.28 + .72 * a) };
-const islands = [], NI = 13, SHIPS = 4;
+const islands = [], NI = 14, FORT = 13, SHIPS = 4;
 const f2 = n => Number(n).toFixed(4);
 const dryU = [...Array(SHIPS)].map(() => new THREE.DataTexture(new Uint8Array(4), 1, 1));
 const seaU = { t: { value: 0 }, calm: { value: 1 }, sunDir: { value: new V3(0, 1, 0) }, deep: { value: new THREE.Color() }, shoal: { value: new THREE.Color() }, sky: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, fogR: { value: new THREE.Vector2(140, 480) }, isl: { value: [...Array(NI)].map(() => new V3(0, 0, 1)) }, inv: { value: [...Array(SHIPS)].map(() => new THREE.Matrix4()) }, on: { value: new Array(SHIPS).fill(0) } };
@@ -81,7 +81,7 @@ function light(dt) {
 
 /* ---------- islands ---------- */
 const CELL = 1.5, vn = (x, y) => { const h = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s) }, i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return lerp(lerp(h(i, j), h(i + 1, j), u), lerp(h(i, j + 1), h(i + 1, j + 1), u), v) };
-const NAMES = ['Harbour Rest', 'Gullwatch', 'Cinder Maw', 'The Molars', 'Parrot Cay', 'Frostbit Holm', 'Old Tom’s Elbow', 'Mangrove Sink', 'Ember Shelf', 'Lost Biscuit', 'Whitecap Rock', 'Turtle Nap', 'Hangman’s Thumb'];
+const NAMES = ['Harbour Rest', 'Gullwatch', 'Cinder Maw', 'The Molars', 'Parrot Cay', 'Frostbit Holm', 'Old Tom’s Elbow', 'Mangrove Sink', 'Ember Shelf', 'Lost Biscuit', 'Whitecap Rock', 'Turtle Nap', 'Hangman’s Thumb', 'Blackrib Fort'];
 const trees = [];
 function genIsland(id, x, z, R, kind) {
   const n = Math.ceil((R + 14) * 2 / CELL), I = { id, x, z, R, n, kind, name: NAMES[id], h: new Float32Array(n * n), k: new Uint8Array(n * n), seen: id === 0 }, sd = id * 37.3 + 5;
@@ -90,11 +90,16 @@ function genIsland(id, x, z, R, kind) {
     let h = e * (kind === 'harbour' ? 7 : kind === 'rock' ? 26 : 15) * (e > 0 ? .45 + a * .95 : 1) + (e > .25 ? (a - .45) * 9 * (kind === 'rock' ? 1.6 : 1) : 0);
     if (kind === 'fire') { const q = 1 - d * 1.9; h = e * 9 + Math.max(0, q) * 24; if (d < .13) h = 17 }
     let v = Math.round(clamp(h, -5, 34)), t = v <= 1 ? 11 : v > 10 || kind === 'rock' && v > 6 ? 12 : 10;
-    if (kind === 'fire') t = v <= 1 ? 18 : v > 4 ? (d < .13 ? 19 : 18) : 10; if (kind === 'snow' && v > 1) t = v > 12 ? 12 : 14; I.h[j * n + i] = v; I.k[j * n + i] = t
+    if (kind === 'fire') t = v <= 1 ? 18 : v > 4 ? (d < .13 ? 19 : 18) : 10; if (kind === 'snow' && v > 1) t = v > 12 ? 12 : 14; if (kind === 'fort') { h = (d < .66 ? 5 : lerp(5, -5, (d - .66) / .34) + (a - .5) * 2) + (pz < -44 ? Math.max(0, (-44 - pz) * a * .9) * (d < .9 ? 1 : 0) : 0); v = Math.round(clamp(h, -5, 16)); t = v <= 2 ? 11 : a > .58 ? 10 : 12 } I.h[j * n + i] = v; I.k[j * n + i] = t
   }
   const at = (px, pz, w, l, hh, k) => { const i0 = Math.round(px / CELL + n / 2), j0 = Math.round(pz / CELL + n / 2); for (let j = j0; j < j0 + l; j++) for (let i = i0; i < i0 + w; i++) if (i >= 0 && j >= 0 && i < n && j < n) { I.h[j * n + i] = hh; I.k[j * n + i] = k } };
   if (kind === 'harbour') {
     at(-16, -14, 22, 30, 3, 10); at(-4, 8, 5, 34, 2, 0); at(-13, R - 6, 14, 4, 2, 0); at(-21, -12, 4, 4, 17, 21); at(-20.2, -11.2, 3, 3, 19, 22); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const X = (i + .5 - n / 2) * CELL, Z = (j + .5 - n / 2) * CELL; if (Z > 53 && Math.abs(X) < 28 && I.k[j * n + i] !== 0) { I.h[j * n + i] = -5; I.k[j * n + i] = 11 } }
+  }
+  if (kind === 'fort') { // yard, walls, towers, keep, the rubble by the west tower, the steps inside, the road and the pier
+    at(-43.5, -37.5, 58, 48, 5, 18); at(-39, -33, 6, 5, 9, 0); at(30, -33, 6, 5, 9, 0); at(-43.5, 33, 58, 2, 12, 12); at(-43.5, -39, 58, 2, 12, 12); at(-43.5, -39, 2, 50, 12, 12); at(40.5, -39, 2, 50, 12, 12); at(-45, 31.5, 6, 5, 16, 12); at(36, 31.5, 6, 5, 16, 12); at(-45, -42, 5, 5, 15, 12); at(37.5, -42, 5, 5, 15, 12); at(-4.5, 33, 6, 2, 5, 12);
+    at(-12, -30, 16, 13, 5, 0); at(-15, -33, 20, 2, 16, 12); at(-15, -33, 2, 16, 16, 12); at(12, -33, 2, 16, 16, 12); at(-15, -10.5, 20, 1, 16, 12); at(-3, -10.5, 4, 1, 5, 0); for (let q = 0; q < 7; q++) { at(-33 + q * 1.5, 30, 1, 2, 6 + q, 0); at(-34.5 + q * 1.5, 36, 1, 3, 6 + q, 12) } at(-24, 36, 2, 3, 12, 12); at(-36, 36, 1, 4, 5, 12);
+    for (const [x0, z0, w0] of [[-12, 18, 3], [10.5, 19.5, 3], [-22.5, 1.5, 2], [19.5, 3, 2], [1.5, 7.5, 4]]) at(x0, z0, w0, 1, 6, 6); for (let q = 0; q < 18; q++) at(-6, 36 + q * 1.5, 8, 1, Math.round(lerp(5, 2, q / 17)), 12); at(-3, 61.5, 4, 20, 2, 0)
   }
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const h = I.h[j * n + i], k = I.k[j * n + i];
     if (k === 10 || k === 11 && kind !== 'fire' && h >= 1 || k === 14) { const q = vn(i * 7.7 + sd, j * 9.1); if (q > (k === 11 ? (id ? .955 : .955) : id ? .92 : .93) && h > 0 && h < 12) trees.push({ x: x - n / 2 * CELL + (i + .5) * CELL, y: h, z: z - n / 2 * CELL + (j + .5) * CELL, s: .8 + vn(i, j) * .6, r: q * 80, pine: k === 14, gone: 0, I }) } }
@@ -121,7 +126,7 @@ function meshIsland(I, rows) {
 let isleT = 0; function drawIslands() { const p = cam.position; let busy = false; for (const I of islands) { const d = Math.hypot(I.x - p.x, I.z - p.z) - I.R; if (I.trees) I.trees.visible = d < 480; if (!I.id) continue; if (d < 560 && I.row < I.n && !busy) { meshIsland(I, d < 200 ? 24 : 12); busy = d >= 200 } else if (d > 900 && I.row) { for (const m of I.parts) { scene.remove(m); m.geometry.dispose() } I.parts = []; I.row = 0 } } }
 {
   genIsland(0, 0, 0, 46, 'harbour'); const spots = [[-210, 190, 44, 'green'], [190, 260, 52, 'fire'], [330, 40, 40, 'rock'], [-330, -30, 46, 'green'], [-250, -300, 50, 'snow'], [120, -260, 46, 'green'], [-60, 420, 40, 'green'], [420, -300, 54, 'fire'], [10, -500, 38, 'green'], [-520, 250, 42, 'rock'], [430, 420, 44, 'green'], [-560, -230, 46, 'rock']];
-  spots.forEach(([x, z, R, k], i) => genIsland(i + 1, x * FAR, z * FAR, Math.round(R * 1.5), k));
+  spots.forEach(([x, z, R, k], i) => genIsland(i + 1, x * FAR, z * FAR, Math.round(R * 1.5), k)); genIsland(FORT, -620, -1000, 80, 'fort');
 }
 const islandAt = (x, z, pad = 0) => islands.find(I => Math.hypot(x - I.x, z - I.z) < I.R + 16 + pad);
 function ground(x, z) { const I = islandAt(x, z); if (!I) return -9; const i = Math.floor((x - I.x) / CELL + I.n / 2), j = Math.floor((z - I.z) / CELL + I.n / 2); return i < 0 || j < 0 || i >= I.n || j >= I.n ? -9 : I.h[j * I.n + i] }
@@ -232,7 +237,7 @@ function stepBalls(dt) {
   for (const b of balls) {
     for (let s = 0; s < 3 && b.l > 0; s++) {
       const e = dt / 3; b.v.y -= G * e; b.p.addScaledVector(b.v, e); b.l -= e;
-      if (b.o === me && (Kraken.hit(b.p, b.pow) || window.Live && b.auto !== 1 && Live.struck(b.p, b.pow, b.auto, b.chain) || Deep.hit(b.p, 4 * b.pow, .7))) { b.l = 0; break }
+      if (b.o === me && (Fort.ball(b.p, b.pow) || Kraken.hit(b.p, b.pow) || window.Live && b.auto !== 1 && Live.struck(b.p, b.pow, b.auto, b.chain) || Deep.hit(b.p, 4 * b.pow, .7))) { b.l = 0; break }
       if (!b.o.peer) for (const S of all) { if (S === b.o || S.gone || (S.foe && b.o.foe)) continue; const dx = b.p.x - S.x, dz = b.p.z - S.z; if (dx * dx + dz * dz > 330) continue; const i = S.cell(S.toL(_v2.copy(b.p))); if (i < 0 || !S.t[i]) continue; const k = S.t[i]; if (k === T.sail || k === T.flag || b.chain && (k === T.mast || k === T.rail)) { if (b.last !== i) { S.hit(i, b.chain ? 2.4 : .5, null); b.last = i; if (b.chain && (b.cut = (b.cut || 0) + 1) > 3) { b.l = 0; break } } continue } SFX.crack(far(b.p)); S.hit(i, b.pow * (S === me ? .8 : (S.foe === 'dread' ? .7 : .85) * Board.tough()), b.p); if (b.lob) { burst(b.p); for (let q = 0; q < 2; q++) { const l = S.toL(_v2.copy(b.p)).add(_v.set(rr(2.2), rr(1.4) - .6, rr(2.2))), c2 = S.cell(l); if (c2 >= 0 && S.t[c2]) S.hit(c2, b.pow * .5, null) } } if (S === me) shake = .5; else { S.angry = clock + 40; if (b.o === me) S.mine = clock } b.l = 0; break }
       if (b.l > 0 && b.p.y < waveH(b.p.x, b.p.z)) { splash(b.p.x, b.p.z, b.lob ? 26 : 12, b.lob ? 1.7 : 1); SFX.splash(far(b.p)); b.l = 0 } else if (b.l > 0 && b.p.y < ground(b.p.x, b.p.z)) { if (b.lob) burst(b.p); for (let i = 0; i < 10; i++)puff(b.p.x, b.p.y + .5, b.p.z, rr(4), 4 + Math.random() * 4, rr(4), .35, 1.2, [.7, .6, .42], 14); b.l = 0 }
     }
@@ -248,12 +253,12 @@ function spawnFoe(kind) { const S = new Ship(FOES[kind](), kind); S.slow = FOE[k
 function placeFoe(S) { for (let k = 0; k < 80; k++) { const a = Math.random() * TAU, d = S.foe === 'dread' ? 560 + Math.random() * 340 : S.foe === 'raider' || S.foe === 'trader' ? 250 + Math.random() * 400 : 340 + Math.random() * 460; S.x = me.x + Math.cos(a) * d; S.z = me.z + Math.sin(a) * d; const R = Math.hypot(S.x, S.z); if (R < WORLD - 60 && R > 200 && !islandAt(S.x, S.z, 18) && Math.hypot(S.x - me.x, S.z - me.z) > 220 && !(window.Fleet && Fleet.seen(S.x, S.z))) break } S.h = Math.random() * TAU; S.way = null; S.setSail(1); S.gone = false; S.g.visible = true }
 function stepFoe(S, dt) {
   if (S.gh) return Fleet.ghost(S, dt); if (S.gone) { if (clock > S.back && !S.rip) { if (window.Fleet) { if (!Fleet.may(S)) { S.back = clock + 10; return } Fleet.fresh(S) } S.reset(); placeFoe(S) } return }
-  const dx = me.x - S.x, dz = me.z - S.z, d = Math.hypot(dx, dz), safe = Math.hypot(me.x, me.z) < 125 || built('tower') && nearIsle() || me.dead || mode !== 'sea', keen = S.thief || S.seek, see = keen ? 520 : S.foe === 'raider' ? 150 : 185, hunt = !safe && S.tok && (d < see || S.angry > clock && d < 300), run = S.foe === 'trader' ? S.angry > clock : S.flee; S.slow = FOE[S.foe].slow * (run ? 1.08 : S.seek ? 1.15 : S.thief ? (S.foe === 'raider' ? 1.5 : 1.25) : 1); let want;
+  const dx = me.x - S.x, dz = me.z - S.z, d = Math.hypot(dx, dz), safe = Math.hypot(me.x, me.z) < 125 || Fort.near(me) || built('tower') && nearIsle() || me.dead || mode !== 'sea', keen = S.thief || S.seek, see = keen ? 520 : S.foe === 'raider' ? 150 : 185, hunt = !safe && S.tok && (d < see || S.angry > clock && d < 300), run = S.foe === 'trader' ? S.angry > clock : S.flee; S.slow = FOE[S.foe].slow * (run ? 1.08 : S.seek ? 1.15 : S.thief ? (S.foe === 'raider' ? 1.5 : 1.25) : 1) * (S.cl > clock && !run ? 1.5 : 1); let want;
   if (run || S.shy) { S.hunt = 0; want = Math.atan2(-dx, -dz); S.setSail(run ? 1 : .67) }
   else if (hunt) { const to = Math.atan2(dx, dz); if (!S.hunt) { S.hunt = 1; if (!Navy.is(S)) toast(S.thief ? 'Thieves closing in!' : FOE[S.foe].n + ' has spotted you'); SFX.horn() } S.side = S.side || (angd(to, S.h) > 0 ? 1 : -1); want = d > 60 ? to : to - S.side * (d < 28 ? 2 : 1.5); if (d > 95) S.side = 0; S.setSail(d < 45 ? .67 : 1) }
   else { S.hunt = 0; if (!S.way || Math.hypot(S.way[0] - S.x, S.way[1] - S.z) < 40) { if (d > 1050 && S.way && !S.peer && !(window.Fleet && Fleet.seen(S.x, S.z, 660))) placeFoe(S); const a = Math.random() * TAU, r = 120 + Math.random() * 380, X = me.x + Math.cos(a) * r, Z = me.z + Math.sin(a) * r, R = Math.max(1, Math.hypot(X, Z) / (WORLD - 90)); S.way = [X / R, Z / R] } want = Math.atan2(S.way[0] - S.x, S.way[1] - S.z); S.setSail(.67) }
   // bigger crews like to come alongside and board you
-  if (hunt && S.foe !== 'raider' && S.alive > 1 && !S.flee) { S.clT = (S.clT ?? 12) - dt; if (S.clT < 0) { S.clT = 26 + Math.random() * 14; if (Math.random() < .5) S.cl = clock + 15 } if (S.cl > clock && d < 95) { const e = (angd(Math.atan2(S.x - me.x, S.z - me.z), me.h) > 0 ? 1 : -1) * ((S.hy.wid + me.hy.wid) / 2 + 2.5), l = Math.min(4, d / 10), tx = me.x + Math.cos(me.h) * e + Math.sin(me.h) * me.v * l, tz = me.z - Math.sin(me.h) * e + Math.cos(me.h) * me.v * l; want = d < 26 ? me.h + (Math.abs(angd(S.h, me.h)) > 1.57 ? Math.PI : 0) : Math.atan2(tx - S.x, tz - S.z); S.setSail(d < 30 && me.v < 3 ? 0 : 1) } } else if (S.seek && !hunt && !run) { want = Math.atan2(dx, dz); S.setSail(1) }
+  if (hunt && (S.foe !== 'raider' || save.sunk >= 3) && S.alive > 1 && !S.flee && Board.calm()) { S.clT = (S.clT ?? 5) - dt; if (S.clT < 0) { S.clT = 18 + Math.random() * 10; if (Math.random() < .85) S.cl = clock + 16 } if (S.cl > clock && d < 95) { const e = (angd(Math.atan2(S.x - me.x, S.z - me.z), me.h) > 0 ? 1 : -1) * ((S.hy.wid + me.hy.wid) / 2 + 2.5), l = Math.min(4, d / 10), tx = me.x + Math.cos(me.h) * e + Math.sin(me.h) * me.v * l, tz = me.z - Math.sin(me.h) * e + Math.cos(me.h) * me.v * l; want = d < 26 ? me.h + (Math.abs(angd(S.h, me.h)) > 1.57 ? Math.PI : 0) : Math.atan2(tx - S.x, tz - S.z); S.setSail(d < 30 ? clamp(me.v / Math.max(3, S.full.top * S.slow), 0, 1) : 1) } } else if (S.seek && !hunt && !run) { want = Math.atan2(dx, dz); S.setSail(1) }
   const stuck = S.held > clock || S.alive === 0 || S.took || stand() === S; if (stuck) { S.setSail(0); S.v *= 1 - Math.min(1, dt * .8); want = S.h }
   if (S.scut) { S.draft += dt * .42; if (S.draft > S.full.rim + 2.5) S.dead = true }
   for (const I of islands) { const ix_ = I.x - S.x, iz = I.z - S.z, q = Math.hypot(ix_, iz), keep = I.R + (I.id ? 24 : 70); if (q < keep + 45) { const a = Math.atan2(ix_, iz), o = angd(want, a), lim = q < keep ? 2 : 1.25; if (Math.abs(o) < lim) want = a + (o >= 0 ? lim : -lim) } }
@@ -289,7 +294,7 @@ function stepCrates(dt) { for (const c of crates) { const y = waveH(c.x, c.z); c
 let loot = [];
 const stow = (n, v) => { if (n === 'Storm chest' && loot.length < holdMax()) jobHit('storm'); if (loot.length >= holdMax()) return false; loot.push({ n, v }); toast(`${n} stowed, worth ${v} gold`); SFX.coin(); return true };
 function putMark(I, x, z, g, val, dig = 0) { const m = new THREE.Mesh(markGeo, M.solid); m.position.set(x, g, z); scene.add(m); const k = { I, x, z, g, m, dig, val }; marks.push(k); return k }
-function addMark() { for (let k = 0; k < 400; k++) { const I = islands[1 + Math.floor(Math.random() * (NI - 1))]; if (marks.some(m => m.I === I) || save.isle && save.isle.id === I.id || estates.guest && estates.guest.I === I) continue; const x = I.x + rr(I.R * .7), z = I.z + rr(I.R * .7), g = ground(x, z), flat = [[2, 0], [-2, 0], [0, 2], [0, -2]].every(([a, b]) => ground(x + a, z + b) === g); if (g < 1 || g > 9 || !flat) continue; return putMark(I, x, z, g, Math.round((90 + Math.hypot(x, z) * .2 + Math.random() * 70) / 5) * 5) } }
+function addMark() { for (let k = 0; k < 400; k++) { const I = islands[1 + Math.floor(Math.random() * (NI - 2))]; if (marks.some(m => m.I === I) || save.isle && save.isle.id === I.id || estates.guest && estates.guest.I === I) continue; const x = I.x + rr(I.R * .7), z = I.z + rr(I.R * .7), g = ground(x, z), flat = [[2, 0], [-2, 0], [0, 2], [0, -2]].every(([a, b]) => ground(x + a, z + b) === g); if (g < 1 || g > 9 || !flat) continue; return putMark(I, x, z, g, Math.round((90 + Math.hypot(x, z) * .2 + Math.random() * 70) / 5) * 5) } }
 
 /* ---------- player on foot ---------- */
 const pl = { mode: 'helm', p: new V3(), yaw: 0, pitch: -.1, vy: 0, gnd: false, gun: -1, carry: null, zoom: 26 };
@@ -387,7 +392,7 @@ function step(dt) {
   if (mode === 'sea' || mode === 'lost') {
     if (pl.mode === 'helm') { const s = (key.KeyA || key.ArrowLeft ? 1 : 0) - (key.KeyD || key.ArrowRight ? 1 : 0) - tj.x, h0 = me.h; me.rud = lerp(me.rud, clamp(s, -1, 1), Math.min(1, dt * 3)); me.step(dt); pl.yaw += me.h - h0 } else { if (mode === 'sea' && pl.mode === 'leap') Move.step(dt); else if (mode === 'sea' && pl.mode !== 'gun') walk(dt); if (me.anchor) me.rud = lerp(me.rud, 0, dt); else if (has('helm')) autoHelm(dt); else lashed(dt); me.step(dt) }
     if (pl.mode === 'gun' && mode === 'sea' && pl.gun >= 0) { const a = me.r[pl.gun] * Math.PI / 2; pl.yaw = a + clamp(angd(pl.yaw, a), -.62, .62); pl.pitch = clamp(pl.pitch, -.4, .55) }
-    doRepair(dt); if (mode === 'sea') stepWorld(dt); for (const S of foes) stepFoe(S, dt); stepBalls(dt); Kraken.step(dt); Deep.step(dt); Board.step(dt); if (window.Fleet) Fleet.step(dt); Shots.step(dt); stepSway(dt); stepCrates(dt);
+    doRepair(dt); if (mode === 'sea') stepWorld(dt); for (const S of foes) stepFoe(S, dt); stepBalls(dt); Kraken.step(dt); Deep.step(dt); Board.step(dt); Mates.step(dt); Fort.step(dt); if (window.Fleet) Fleet.step(dt); Shots.step(dt); stepSway(dt); stepCrates(dt);
     barrelT -= dt; if (barrelT < 0) { barrelT = 22; const a = me.h + rr(1), d = 110 + Math.random() * 70, x = me.x + Math.sin(a) * d, z = me.z + Math.cos(a) * d; if (!islandAt(x, z) && crates.length < 14) { dropCrate(x, z, 0, ''); crates[crates.length - 1].planks = 15 } }
     for (const I of islands) if (!I.seen && Math.hypot(I.x - me.x, I.z - me.z) < I.R + 90) { I.seen = true; toast(I.name) }
     if (me.dead && mode === 'sea') drown()

@@ -52,7 +52,7 @@ function hurtMe(n) { n *= (Market.on('stew') ? .67 : 1) * (1 - .12 * Market.gear
 
 /* ---------- jobs ---------- */
 const JOBN = { raid: 'Clear the raiders', hunt: 'Marauder bounty', cargo: 'Cargo run', captain: 'Skeleton captain', storm: 'Storm salvage', dread: 'Sink the Dread Tide', shark: 'Shark hunt', whale: 'Whale oil', board: 'Boarding party', supply: 'Supply run' };
-function offers() { const isl = () => { let i; do i = 1 + (Math.random() * (NI - 1) | 0); while (save.isle && save.isle.id === i); return i }, far_ = i => Math.hypot(islands[i].x, islands[i].z), r5 = v => Math.round(v / 10) * 10, all = {
+function offers() { const isl = () => { let i; do i = 1 + (Math.random() * (NI - 2) | 0); while (save.isle && save.isle.id === i); return i }, far_ = i => Math.hypot(islands[i].x, islands[i].z), r5 = v => Math.round(v / 10) * 10, all = {
     raid: () => { const n = 1 + (Math.random() * 3 | 0); return { need: n, pay: 110 * n, d: `Sink ${n} bone raider${n > 1 ? 's' : ''}.` } }, hunt: () => ({ need: 1, pay: 280, d: 'Sink any marauder, the bigger two-masted ships.' }), cargo: () => { const i = isl(), q = far_(i); return { need: 1, isl: i, pay: r5(90 + q * .28), left: Math.round((q / 3 + 90) / 10) * 10, d: `Take spice to ${islands[i].name} before it spoils.` } },
     captain: () => { const i = isl(); return { need: 1, isl: i, pay: r5(240 + far_(i) * .2), d: `Go ashore at ${islands[i].name} and beat the captain.` } }, storm: () => ({ need: 2, pay: 340, d: 'Pull two storm chests out of the storm on your chart.' }), supply: () => Trade.supply(isl), dread: () => ({ need: 1, pay: 900, d: 'Find the purple-sailed galleon and put her under.' }),
     shark: () => ({ need: 3, pay: 210, d: 'Kill three sharks. They circle in open water, and they come for swimmers.' }), whale: () => ({ need: 1, pay: 420, d: 'Harpoon a whale in calm, open water and cut it up.' }), board: () => ({ need: 1, pay: 380, d: 'Beat a ship’s crew on their own deck, then plunder her at the wheel.' }) };
@@ -77,7 +77,7 @@ const CREW = [{ k: 'gun', n: 'Gunner', fee: 500, coat: 5, d: 'Fires your guns at
 const hands = {}, has = k => save.crew.includes(k) && !save.unpaid; let holdFire = false, wp = null, gunT = 0, fixT = 0;
 function deckCells() { const out = []; for (let z = 0; z < L; z++) for (let x = 0; x < W; x++) for (let y = H - 3; y > 1; y--) { const k = me.t[ix(x, y - 1, z)]; if (k) { if (B[k].full && !me.t[ix(x, y, z)] && !me.t[ix(x, y + 1, z)] && y < 14) out.push([x + .5, y, z + .5]); break } } return out }
 function stepCrew(dt) {
-  for (const c of CREW) { const on = save.crew.includes(c.k), h = hands[c.k]; if (!on) { if (h) { me.g.remove(h.m); delete hands[c.k] } continue } if (!h) { const m = figure(0, RGB[c.coat]); me.g.add(m); hands[c.k] = { m, p: null, to: null, t: 0 } } }
+  for (const c of CREW) { if (c.fight) continue; const on = save.crew.includes(c.k), h = hands[c.k]; if (!on) { if (h) { me.g.remove(h.m); delete hands[c.k] } continue } if (!h) { const m = figure(0, RGB[c.coat]); me.g.add(m); hands[c.k] = { m, p: null, to: null, t: 0 } } }
   let cells = null; for (const k in hands) {
     const h = hands[k]; if (h.ship !== me.des || !h.p) { cells = cells || deckCells(); if (!cells.length) { h.m.visible = false; continue } h.p = new V3(...cells[Math.random() * cells.length | 0]); h.ship = me.des; h.to = null } h.m.visible = true; const p = h.p; h.t -= dt;
     const steer = k === 'helm' && pl.mode !== 'helm' && has('helm') && me.helm; if (steer) { const d = DIR[me.helm.r]; p.set(me.helm.x + .5 - d[0] * .85, me.helm.y, me.helm.z + .5 - d[1] * .85); h.yaw = me.helm.r * Math.PI / 2; h.to = null }
@@ -110,7 +110,7 @@ function readBottle() { const m = addMark(); if (!m) return; m.val = Math.round(
 
 /* ---------- hooks used by the main loop ---------- */
 function worldAction() { // extra things E can do
-  const isle = isleAction(); if (isle) return isle; const fun = window.Show && Show.action(); if (fun) return fun;
+  const ft = Fort.action(); if (ft) return ft; const isle = isleAction(); if (isle) return isle; const fun = window.Show && Show.action(); if (fun) return fun;
   const j = save.job, p = here(); if (j && j.t === 'cargo') { const I = islands[j.isl]; if (Math.hypot(I.x - p.x, I.z - p.z) < I.R + 38 && (pl.mode === 'land' || me.v < 4)) return { l: `Deliver the spice for ${j.pay} gold`, f: () => jobHit('cargo') } }
   if (j && j.t === 'supply') { const I = islands[j.isl]; if (Math.hypot(I.x - p.x, I.z - p.z) < I.R + 38 && (pl.mode === 'land' || me.v < 4)) { const d = Trade.deliver(j); if (d) return d } } { const tr = Trade.action(); if (tr) return tr }
   if (pl.mode === 'helm' && me.v < 3.5 && save.gold - charge(me.full) >= 110) for (const S of foes) if (S.foe === 'trader' && !S.gone && !(S.angry > clock) && clock > (S.sold || 0) && Math.hypot(S.x - me.x, S.z - me.z) < 36) return { l: 'Trade: 30 planks and 3 bananas for 110 gold', f: () => { save.gold -= 110; Trade.add('planks', 30); save.food = Math.min(12, save.food + 3); S.sold = clock + 90; SFX.coin(); toast('Fair winds, says the trader') } }; return null
