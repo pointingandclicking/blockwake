@@ -159,7 +159,7 @@ const SFX = { boom: v => { noise(1400, 60, .9, .9 * v); tone(120, 32, .5, .9 * v
 
 /* ---------- ships ---------- */
 // More than twenty guns and the crew can't keep them all loaded
-const crowd = S => 1 + Math.max(0, S.full.guns.length - 20) * .03;
+const bunks = (S = me) => clamp(Math.floor(S.full.n / 160) + 2, 2, 16), hands_ = () => Math.min(save.crew.length, bunks()), crowd = S => 1 + Math.max(0, S.full.guns.length - 20 - (S === me ? hands_() * 5 : 0)) * .03;
 // The harbour's guns keep the peace out to here: nobody can attack you, ram you or hit you by accident
 const HAVEN = 170, haven = (S = me) => Math.hypot(S.x, S.z) < HAVEN;
 class Ship {
@@ -267,15 +267,16 @@ function stepFoe(S, dt) {
   if (run || S.shy) { S.hunt = 0; want = Math.atan2(-dx, -dz); S.setSail(run ? 1 : .67) }
   else if (hunt) { const to = Math.atan2(dx, dz); if (!S.hunt) { S.hunt = 1; if (!Navy.is(S)) toast(S.thief ? 'Thieves closing in!' : FOE[S.foe].n + ' has spotted you'); SFX.horn() } S.side = S.side || (angd(to, S.h) > 0 ? 1 : -1); want = d > 60 ? to : to - S.side * (d < 28 ? 2 : 1.5); if (d > 95) S.side = 0; S.setSail(d < 45 ? .67 : 1) }
   else { S.hunt = 0; if (!S.way || Math.hypot(S.way[0] - S.x, S.way[1] - S.z) < 40) { if (d > 1050 && S.way && !S.peer && !(window.Fleet && Fleet.seen(S.x, S.z, 660))) placeFoe(S); const a = Math.random() * TAU, r = 120 + Math.random() * 380, X = me.x + Math.cos(a) * r, Z = me.z + Math.sin(a) * r, R = Math.max(1, Math.hypot(X, Z) / (WORLD - 90)); S.way = [X / R, Z / R] } want = Math.atan2(S.way[0] - S.x, S.way[1] - S.z); S.setSail(.67) }
+  if (hunt && Navy.is(S)) { const r = Navy.role(S), to = Math.atan2(dx, dz); if (r === 'heavy') { S.side = S.side || (Math.random() < .5 ? 1 : -1); want = d > 135 ? to : to - S.side * (d < 80 ? 2.3 : 1.57); S.setSail(d < 90 ? .67 : 1); S.range = 160 } else if (r === 'screen') { const H = Navy.heavy(); if (H && d > 65) { const hx = H.x + (me.x - H.x) * .45, hz = H.z + (me.z - H.z) * .45; if (Math.hypot(S.x - hx, S.z - hz) > 22) { want = Math.atan2(hx - S.x, hz - S.z); S.setSail(1) } } } }
   // bigger crews like to come alongside and board you
-  if (hunt && (S.foe !== 'raider' || save.sunk >= 3) && S.alive > 1 && !S.flee && Board.calm()) { S.clT = (S.clT ?? 5) - dt; if (S.clT < 0) { S.clT = 18 + Math.random() * 10; if (Math.random() < .85) S.cl = clock + 16 } if (S.cl > clock && d < 95) { const e = (angd(Math.atan2(S.x - me.x, S.z - me.z), me.h) > 0 ? 1 : -1) * ((S.hy.wid + me.hy.wid) / 2 + 2.5), l = Math.min(4, d / 10), tx = me.x + Math.cos(me.h) * e + Math.sin(me.h) * me.v * l, tz = me.z - Math.sin(me.h) * e + Math.cos(me.h) * me.v * l; want = d < 26 ? me.h + (Math.abs(angd(S.h, me.h)) > 1.57 ? Math.PI : 0) : Math.atan2(tx - S.x, tz - S.z); S.setSail(d < 30 ? clamp(me.v / Math.max(3, S.full.top * S.slow), 0, 1) : 1) } } else if (S.seek && !hunt && !run) { want = Math.atan2(dx, dz); S.setSail(1) }
+  if (hunt && Navy.role(S) !== 'heavy' && (S.foe !== 'raider' || save.sunk >= 3) && S.alive > 1 && !S.flee && Board.calm()) { S.clT = (S.clT ?? 5) - dt; if (S.clT < 0) { S.clT = 18 + Math.random() * 10; if (Math.random() < .85) S.cl = clock + 16 } if (S.cl > clock && d < 95) { const e = (angd(Math.atan2(S.x - me.x, S.z - me.z), me.h) > 0 ? 1 : -1) * ((S.hy.wid + me.hy.wid) / 2 + 2.5), l = Math.min(4, d / 10), tx = me.x + Math.cos(me.h) * e + Math.sin(me.h) * me.v * l, tz = me.z - Math.sin(me.h) * e + Math.cos(me.h) * me.v * l; want = d < 26 ? me.h + (Math.abs(angd(S.h, me.h)) > 1.57 ? Math.PI : 0) : Math.atan2(tx - S.x, tz - S.z); S.setSail(d < 30 ? clamp(me.v / Math.max(3, S.full.top * S.slow), 0, 1) : 1) } } else if (S.seek && !hunt && !run) { want = Math.atan2(dx, dz); S.setSail(1) }
   const stuck = S.held > clock || S.alive === 0 || S.took || stand() === S; if (stuck) { S.setSail(0); S.v *= 1 - Math.min(1, dt * .8); want = S.h }
   if (S.flood && !S.scut && S.draft > S.full.rim - .25 && S.draft > S.full.draft + .25) { S.scut = clock || .01; S.doom = 1 } if (S.doom) { S.draft += dt * .9; S.setSail(0) } else if (!S.flood && !S.scut && S.draft > S.hy.draft + .1) S.draft -= dt * .4;
   if (S.scut) { S.draft += dt * .42; if (S.draft > S.full.rim + 2.5) S.dead = true }
   for (const I of islands) { const ix_ = I.x - S.x, iz = I.z - S.z, q = Math.hypot(ix_, iz), keep = I.R + (I.id ? 24 : 135); if (q < keep + 45) { const a = Math.atan2(ix_, iz), o = angd(want, a), lim = q < keep ? 2 : 1.25; if (Math.abs(o) < lim) want = a + (o >= 0 ? lim : -lim) } }
   S.rud = lerp(S.rud, clamp(angd(want, S.h) * 1.6, -1, 1), Math.min(1, dt * 2)); S.step(dt);
   if ((S.rep = (S.rep ?? 5) - dt) < 0) { S.rep = S.foe === 'raider' ? 7 : 4; if (S.draft < S.full.rim && !S.flee && S.alive !== 0 && !S.took) S.repair() }
-  if ((hunt || S.flee && !safe) && d < 115 && !S.dead && S.draft < S.full.rim && S.alive !== 0 && !S.took && stand() !== S) for (const i of S.guns()) { if (!S.ready(i) || Math.random() > dt * 2.2) continue; const lead = d / 56, tgt = _v2.set(me.x + Math.sin(me.h) * me.v * lead + rr(3), me.y + me.draft + .6 + Math.random() * 1.8, me.z + Math.cos(me.h) * me.v * lead + rr(3)), a = S.aimDir(i, tgt); if (Math.abs(a.off) < .5 && a.reach) S.fire(i, a.dir, FOE[S.foe].err * Board.aim() * Navy.eye(S)) }
+  if ((hunt || S.flee && !safe) && d < (S.range || 115) && !S.dead && S.draft < S.full.rim && S.alive !== 0 && !S.took && stand() !== S) for (const i of S.guns()) { if (!S.ready(i) || Math.random() > dt * 2.2) continue; const lead = d / 56, tgt = _v2.set(me.x + Math.sin(me.h) * me.v * lead + rr(3), me.y + me.draft + .6 + Math.random() * 1.8, me.z + Math.cos(me.h) * me.v * lead + rr(3)), a = S.aimDir(i, tgt); if (Math.abs(a.off) < .5 && a.reach) S.fire(i, a.dir, FOE[S.foe].err * Board.aim() * Navy.eye(S)) }
   if (d < 36 && !S.dead && !me.dead && !(S.held > clock) && !haven()) collide(S, dt);
   if (S.dead && !S.gone) { S.gone = true; S.thief = 0; S.g.visible = false; S.back = S.once ? 1e9 : clock + (S.foe === 'dread' ? 420 : S.foe === 'marauder' ? 120 : 90); wreck(S, !window.Fleet || Fleet.died(S)) }
 }
@@ -400,7 +401,7 @@ function camera(dt) {
 let ni = 0, last = 0, barrelT = 12, slowN = 0;
 function step(dt) {
   clock += dt; seaT += dt; calm = mode === 'yard' ? lerp(calm, .3, dt * 3) : lerp(calm, mode === 'sea' ? seaState() : 1, dt * .5); wind.a += Math.sin(clock * .02) * dt * .012;
-  Sound.step(dt); if (mode === 'sea') { Crew.step(dt); Outposts.step(dt) } Outposts.sloop(dt);
+  Sound.step(dt); if (mode === 'sea') { Crew.step(dt); Outposts.step(dt); Fishing.step(dt); gearLook() } Outposts.sloop(dt);
   if (mode === 'sea' && pl.mode === 'room') { if (!modal) Room.walk(dt); stepIsle(dt); stepWorks(dt); pl.use = false; if (window.Live) Live.step(dt); return stepParts(dt) }
   stepTown(dt); stepFlags(dt); Flags.step(); Decor.step(dt); if (window.Show) Show.step(dt); if (window.Live && mode !== 'title') { Live.step(dt); Live.sky(dt) }
   if (mode === 'sea' || mode === 'lost') {

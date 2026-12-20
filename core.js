@@ -42,10 +42,11 @@ const B = [null,
   { n: 'Swivel gun', m: .5, hp: 1, rot: 1, cost: 140, gun: 4, d: 'Small shot, loaded in about a second. Swings wider than other guns.' },
   { n: 'Mortar', m: 3.4, hp: 2, rot: 1, cost: 650, gun: 5, d: 'Lobs bombs high over walls and waves. Slow to load, and they burst when they land.' },
   { n: 'Chain gun', m: 2, hp: 2, rot: 1, cost: 320, gun: 6, d: 'Fires two balls on a chain. Shreds sails and masts so a ship can’t run.' },
-  { n: 'Copper plate', m: .9, hp: 2.4, full: 1, tight: 1, tint: 0, tile: 16, cost: 5, d: 'Tougher than wood and lighter than iron.' }];
+  { n: 'Copper plate', m: .9, hp: 2.4, full: 1, tight: 1, tint: 0, tile: 16, cost: 5, d: 'Tougher than wood and lighter than iron.' },
+  { n: 'Fish barrel', m: .5, hp: 1, full: 1, tight: 1, tint: 1, tile: 1, cost: 15, d: 'Keeps 12 more fish fresh. Sell them at the fishmonger.' }];
 // How each kind of gun shoots. sp: speed, pow: damage, cd: seconds to load, arc: how far it swings
 const GUNS = [null, { sp: 56, pow: 1.05, cd: 4, arc: .62 }, { sp: 72, pow: 1.7, cd: 5.5, arc: .62 }, { sp: 40, pow: 2.6, cd: 5.5, arc: .62, s: 1.35 }, { sp: 62, pow: .42, cd: 1.15, arc: 1.05, s: .55 }, { sp: 41, pow: 2.7, cd: 9, arc: .8, lob: 1, s: 1.6 }, { sp: 54, pow: .4, cd: 5, arc: .62, chain: 1, s: .8 }];
-const T = { plank: 1, log: 2, slope: 3, keel: 4, slab: 5, iron: 6, glass: 7, mast: 8, sail: 9, rail: 10, ladder: 11, cannon: 12, long: 13, helm: 14, lantern: 15, crate: 16, flag: 17, engine: 18, gold: 19, figure: 20, crystal: 21, cork: 22, carro: 23, swivel: 24, mortar: 25, chain: 26, copper: 27 };
+const T = { plank: 1, log: 2, slope: 3, keel: 4, slab: 5, iron: 6, glass: 7, mast: 8, sail: 9, rail: 10, ladder: 11, cannon: 12, long: 13, helm: 14, lantern: 15, crate: 16, flag: 17, engine: 18, gold: 19, figure: 20, crystal: 21, cork: 22, carro: 23, swivel: 24, mortar: 25, chain: 26, copper: 27, barrel: 28 };
 const gunOf = k => GUNS[(B[k] && B[k].gun) || 1];
 
 /* ---------- pixel textures ---------- */
@@ -193,8 +194,8 @@ function floodAt(t, k, wet) {
 const airAt = (t, k) => { const w = new Uint8Array(N); floodAt(t, k, w); let n = 0; for (let i = 0; i < k * W * L; i++) if (!w[i] && !(t[i] && B[t[i]].tight)) n++; return n };
 const clamp_ = (a, b, c) => Math.max(b, Math.min(c, a));
 function hydro(t) {
-  let fee = 0, mass = 0, mx = 0, mz = 0, my = 0, n = 0, sails = 0, eng = 0, crates = 0, helm = -1, guns = [], len0 = L, len1 = 0, w0 = W, w1 = 0, cost = 0, hull = 0; const poles = new Map();
-  for (let i = 0; i < N; i++) { const k = t[i]; if (!k) continue; const b = B[k], y = i / (W * L) | 0, j = i % (W * L), x = j % W, z = j / W | 0; n++; mass += b.m; mx += b.m * x; mz += b.m * z; my += b.m * y; fee += b.fee || 0; cost += b.cost || 0; if (b.tight) hull++; if (k === T.sail) sails++; if (k === T.mast) poles.set(j, (poles.get(j) || 0) + 1); if (k === T.engine) eng++; if (k === T.crate) crates++; if (k === T.helm) helm = i; if (b.gun) guns.push(i); if (b.tight && y < 6) { len0 = Math.min(len0, z); len1 = Math.max(len1, z); w0 = Math.min(w0, x); w1 = Math.max(w1, x) } }
+  let barrels = 0, fee = 0, mass = 0, mx = 0, mz = 0, my = 0, n = 0, sails = 0, eng = 0, crates = 0, helm = -1, guns = [], len0 = L, len1 = 0, w0 = W, w1 = 0, cost = 0, hull = 0; const poles = new Map();
+  for (let i = 0; i < N; i++) { const k = t[i]; if (!k) continue; const b = B[k], y = i / (W * L) | 0, j = i % (W * L), x = j % W, z = j / W | 0; n++; mass += b.m; mx += b.m * x; mz += b.m * z; my += b.m * y; fee += b.fee || 0; cost += b.cost || 0; if (b.tight) hull++; if (k === T.sail) sails++; if (k === T.mast) poles.set(j, (poles.get(j) || 0) + 1); if (k === T.engine) eng++; if (k === T.crate) crates++; if (k === T.barrel) barrels++; if (k === T.helm) helm = i; if (b.gun) guns.push(i); if (b.tight && y < 6) { len0 = Math.min(len0, z); len1 = Math.max(len1, z); w0 = Math.min(w0, x); w1 = Math.max(w1, x) } }
   const wet = new Uint8Array(N), D = [0]; let draft = -1, rim = HL, lv = 0;
   for (let k = 1; k <= HL; k++) { D[k] = floodAt(t, k, wet); if (draft < 0 && D[k] >= mass && mass > 0) { draft = k - 1 + (mass - D[k - 1]) / Math.max(.01, D[k] - D[k - 1]); if (D[k] === D[k - 1]) draft = k - 1; lv = k } if (draft >= 0 && D[k] < D[k - 1]) { rim = k - 1; break } }
   const floats = draft >= 0, col = new Uint8Array(W * L * 4); let bx = 0, bz = 0, bn = 0;
@@ -208,7 +209,7 @@ function hydro(t) {
   // Sail only pulls as hard as the masts can carry, and engines crowd each other out. Masts side by side count as one
   const up_ = []; for (const [j, c] of [...poles].sort((a, b) => b[1] - a[1])) if (c > 3 && !up_.some(q => Math.abs(q[0] % W - j % W) < 3 && Math.abs((q[0] / W | 0) - (j / W | 0)) < 3)) up_.push([j, c]); const carry = up_.reduce((a, q) => a + Math.min(16, q[1]) * 7, 0), push = (Math.min(sails, carry) + Math.max(0, sails - carry) * .08) * .5, steam = (eng <= 4 ? eng : 4 + 8 * (1 - Math.exp((4 - eng) / 14))) * 8, pull = Math.max(push, steam - 32) + Math.min(32, steam) + .35 * Math.min(push, Math.max(0, steam - 32));
   const front = wid * Math.max(.6, dr) * .55 + mass * .022 * Math.pow(Math.max(900, mass) / 900, .8) + len * .05, top = Math.min(19, 2 + 5.2 * Math.sqrt(pull / front));
-  return { n, fee: Math.round(fee), masts: up_.length, carry, push, steam, mass, cost, hull, sails, eng, crates, helm, guns, floats, draft, rim, free: floats ? rim - draft : 0, col, len, wid, front,
+  return { n, fee: Math.round(fee), masts: up_.length, carry, push, steam, mass, cost, hull, sails, eng, crates, barrels, helm, guns, floats, draft, rim, free: floats ? rim - draft : 0, col, len, wid, front,
     top: sails + eng ? top : 1, turn: .62 * Math.pow(13 / Math.max(7, len), .7) * Math.pow(170 / Math.max(90, mass), .2) * Math.pow(900 / Math.max(900, mass), .35), pick: clamp_(Math.pow(420 / Math.max(90, mass), .35), .55, 1.25), hold: 3 + crates * 2,
     lx: n && bn ? mx / mass - bx / bn : 0, lz: n && bn ? mz / mass - bz / bn : 0 };
 }

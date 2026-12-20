@@ -55,6 +55,8 @@ function handView(dt) {
 
 /* ---------- using things ---------- */
 function reload() { if (reloading() || ammo >= 4 + 2 * Market.gear('gun')) return; doAct('reload', 2.1); cdI = clock + 2.15; const n = ++reloadN; for (const [ms, f] of [[250, () => noise(1500, 500, .07, .25)], [780, () => noise(2400, 900, .08, .2)], [1020, () => noise(2400, 900, .08, .2)], [1260, () => noise(2400, 900, .08, .2)], [1830, () => { tone(900, 500, .04, .3, 'square'); ammo = 4 + 2 * Market.gear('gun') }]]) setTimeout(() => { if (n === reloadN && ITEMS[pl.item].n === 'Pistol' && onFoot()) f() }, ms) }
+// Better gear from the smith looks it: bright steel, then gilded, then blued and glowing
+let gearL = ''; function gearLook() { const k = Market.gear('sword') + ',' + Market.gear('gun'); if (k === gearL) return; gearL = k; for (const [n, l] of [['Cutlass', Market.gear('sword')], ['Pistol', Market.gear('gun')]]) { const o = ITEM[n], c = [null, [1.12, 1.14, 1.22], [1.3, 1.05, .5], [.72, .95, 1.45]][l]; o.traverse(m => { if (!m.isMesh) return; if (!m.userData.m0) m.userData.m0 = m.material; let q = m.userData.m0; if (c) { q = q.clone(); q.color.setRGB(...c); if (l === 3 && q.emissive) q.emissive.setRGB(.05, .14, .3) } m.material = q }); o.scale.setScalar(1 + l * .07) } }
 function useItem() {
   if (clock < cdI || pl.carry || pl.hp <= 0) { if (pl.carry && clock > cdI) { cdI = clock + 2; toast('Your hands are full of treasure') } return } const it = ITEMS[pl.item].n;
   if (it === 'Cutlass') {
@@ -65,6 +67,7 @@ function useItem() {
     let ht = 60; for (const s of bones) { const c = s.cap ? 1.35 : 1, x = s.x - o.x, y = s.y + .95 * c - o.y, z = s.z - o.z, t = x * d.x + y * d.y + z * d.z; if (t > 0 && t < ht && Math.hypot(x - d.x * t, (y - d.y * t) * .55, z - d.z * t) < .5 * c) ht = t } ht = Fort.ray(o, d, Crew.ray(o, d, Board.ray(o, d, ht))); for (let t = 1; t < ht; t += .7) if (Deep.at(_v2.set(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t), .1) || o.y + d.y * t < ground(o.x + d.x * t, o.z + d.z * t) || Kraken.at(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t)) ht = t; Shots.fire(mz, new V3().copy(o).addScaledVector(d, ht).setY(o.y + d.y * ht + ht * ht * .0002)); if (!ammo) setTimeout(() => { if (!ammo && ITEMS[pl.item].n === 'Pistol') reload() }, 480)
   } else if (it === 'Shovel') { cdI = clock + .62; doAct('dig', .62); setTimeout(() => { if (!onFoot() || ITEMS[pl.item].n !== 'Shovel') return; const a = action(); a && /^Dig/.test(a.l) ? a.f() : SFX.dig() }, 260) }
   else if (it === 'Harpoon') Harp.throw();
+  else if (it === 'Rod') { cdI = clock + .45; Fishing.use() }
   else if (it === 'Spyglass') { cdI = clock + .2; setScope(!pl.scope) }
   else if (it === 'Banana') { if (save.food > 0) { if (pl.hp >= 100) { toast('You’re not hungry'); cdI = clock + 1; return } save.food--; cdI = clock + 1.25; doAct('eat', 1.2); for (const ms of [380, 720]) setTimeout(() => noise(900, 400, .1, .25), ms); setTimeout(() => pl.hp = Math.min(100, pl.hp + 40), 800) } else { cdI = clock + 1; toast('No bananas left. Palm trees have them.') } }
 }
