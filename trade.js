@@ -20,7 +20,7 @@ window.Trade = (() => {
   const size = () => { if (pd !== me.des || me.full.cost !== pc) { pd = me.des; pc = me.full.cost; pn = parts() } return pn };
   // Planks a single patch takes: one on a small ship, up to four on the biggest
   K.heft = () => clamp(Math.round((size() + mt * 1.5) / 500), 1, 4); K.parts = size;
-  K.cap = g => { const p = Math.round((90 + size() * .25 + me.full.crates * 30) * (1 + .06 * lv('hold')) / 10) * 10; return g === 'planks' ? p : g === 'iron' ? Math.round(p / 3) : g === 'cloth' ? Math.round(p / 2) : 200 };
+  K.cap = g => { const p = Math.round((80 + size() * .19 + me.full.crates * 22) * (1 + .06 * lv('hold')) / 10) * 10; return g === 'planks' ? p : g === 'iron' ? Math.round(p / 3) : g === 'cloth' ? Math.round(p / 2) : 200 };
   const get = K.get = g => g === 'planks' ? save.planks : g === 'shot' ? save.shot : save.goods[g] || 0, put = (g, n) => { if (g === 'planks') save.planks = n; else if (g === 'shot') save.shot = n; else save.goods[g] = n };
   const room = K.room = g => Math.max(0, K.cap(g) - get(g));
   const one = v => (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, ''); // prices with one decimal

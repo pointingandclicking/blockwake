@@ -35,7 +35,10 @@ function stepStorm(dt) {
 }
 
 /* ---------- spyglass ---------- */
-pl.hp = 100; pl.item = 0; pl.scope = false; pl.scF = 20; let hurtT = 0, morale = 0;
+pl.hp = 100; pl.item = 0; pl.scope = false; pl.scF = 20; // Lying on the ground at the fort: up again if someone helps, out cold if nobody does
+function stepDown(dt) { if (!pl.down) { if (pl.downOnce && clock > pl.downOnce) pl.downOnce = 0; return } const doc = Mates.list.find(f => f.c.k === 'doc' && f.where === 'land' && !f.down && f.p.distanceTo(pl.p) < 30); if (doc && clock > pl.down - 24) return K_revive('Your doctor'); if (clock > pl.down) { pl.down = 0; pl.hp = 0; hurtMe(999) } }
+function K_revive(who) { if (!pl.down) return; pl.down = 0; pl.hp = 45; toast(`${who} got you back on your feet`); SFX.coin() }
+let hurtT = 0, morale = 0;
 const scopePos = (v, yaw) => { const a = angd(yaw, me.h), l = me.hy.len / 2 + 2, w = me.hy.wid / 2 + 1.5, r = 1 / Math.hypot(Math.cos(a) / l, Math.sin(a) / w); return v.set(me.x + Math.sin(yaw) * r, me.y + (me.helm ? me.helm.y : 5) + 3.6, me.z + Math.cos(yaw) * r) };
 function setScope(on) {
   on = !!on && mode === 'sea' && !me.dead && !(pl.carry && onFoot()); if (on === pl.scope) return;
@@ -48,7 +51,7 @@ function scopeCam() { const want = !pl.scope || mode !== 'sea' ? baseFov() : gla
 // Where to aim so shot and ship arrive together
 function leadOn() { let best = null, bd = .22; const o = cam.position, dir = cam.getWorldDirection(new V3()); for (const S of foes) { if (S.gone) continue; const d = Math.hypot(S.x - o.x, S.z - o.z); if (d > 190) continue; const a = Math.abs(angd(Math.atan2(S.x - o.x, S.z - o.z), Math.atan2(dir.x, dir.z))); if (a < bd) { bd = a; const t = d / 54; best = { S, d, p: new V3(S.x + Math.sin(S.h) * S.v * t, S.y + S.draft + .8, S.z + Math.cos(S.h) * S.v * t) } } } return best }
 
-function hurtMe(n) { n *= (Market.on('stew') ? .67 : 1) * (1 - .12 * Market.gear('coat')); pl.hp -= n; hurtT = clock; shake = .3; UI.flash = .5; tone(160, 80, .2, .4, 'square'); if (pl.hp <= 0) { pl.hp = 100; setScope(false); const duel_ = Board.knocked(); pl.on = null; pl.mv = null; pl.swim = false; Harp.cut(); if (pl.carry) { const I = islandAt(pl.p.x, pl.p.z), g = ground(pl.p.x, pl.p.z); I && g >= 0 ? putMark(I, pl.p.x, pl.p.z, g, pl.carry.v, 4) : addMark(); pl.carry = null; toast('Knocked out. Your chest is buried where you fell.') } else if (!duel_) toast('Knocked out. You wake up aboard.'); for (const o of Board.men) if (o.on === me) o.cd = clock + 3; pl.mode = 'deck'; pl.p.copy(deckSpot(me)); pl.yaw = 0; pl.vy = 0; bones.forEach(b => scene.remove(b.m)); bones.length = 0; marks.forEach(m => m.guard = 0) } }
+function hurtMe(n) { if (pl.down) return; n *= (Market.on('stew') ? .67 : 1) * (1 - .12 * Market.gear('coat')); pl.hp -= n; hurtT = clock; shake = .3; UI.flash = .5; tone(160, 80, .2, .4, 'square'); if (pl.hp <= 0 && pl.mode === 'land' && Fort.near(pl.p) && window.Live && Live.peers.size && !pl.downOnce) { pl.hp = 1; pl.down = clock + 30; pl.downOnce = clock + 120; pl.carry && (pl.carry.keep = 1); toast(Mates.list.some(f => f.c.k === 'doc' && f.where === 'land' && !f.down) ? 'You’re down! Your doctor is on the way.' : 'You’re down! A crewmate can revive you with E. 30 seconds.'); tone(120, 60, .8, .4, 'sawtooth'); return } if (pl.hp <= 0) { pl.hp = 100; setScope(false); const duel_ = Board.knocked(); pl.on = null; pl.mv = null; pl.swim = false; Harp.cut(); if (pl.carry) { const I = islandAt(pl.p.x, pl.p.z), g = ground(pl.p.x, pl.p.z); I && g >= 0 ? putMark(I, pl.p.x, pl.p.z, g, pl.carry.v, 4) : addMark(); pl.carry = null; toast('Knocked out. Your chest is buried where you fell.') } else if (!duel_) toast('Knocked out. You wake up aboard.'); for (const o of Board.men) if (o.on === me) o.cd = clock + 3; pl.mode = 'deck'; pl.p.copy(deckSpot(me)); pl.yaw = 0; pl.vy = 0; bones.forEach(b => scene.remove(b.m)); bones.length = 0; marks.forEach(m => m.guard = 0) } }
 
 /* ---------- jobs ---------- */
 const JOBN = { raid: 'Clear the raiders', hunt: 'Marauder bounty', cargo: 'Cargo run', captain: 'Skeleton captain', storm: 'Storm salvage', dread: 'Sink the Dread Tide', shark: 'Shark hunt', whale: 'Whale oil', board: 'Boarding party', supply: 'Supply run' };
@@ -92,7 +95,7 @@ function crewFix(dt, pep) { if (has('fix') && (fixT -= dt) < 0) { fixT = 1.5 * p
 // Steer for the chart mark, round any island in the way
 function autoHelm(dt) {
   const t = wp, dx = t ? t.x - me.x : Math.sin(me.hold ?? me.h), dz = t ? t.z - me.z : Math.cos(me.hold ?? me.h); let want = Math.atan2(dx, dz); if (!t) me.hold = me.hold ?? me.h; else me.hold = null; const d = Math.hypot(dx, dz), I = t && islandAt(t.x, t.z, 4);
-  if (t && d < (I ? 0 : 24) || I && Math.hypot(I.x - me.x, I.z - me.z) < I.R + 24) { me.anchor = true; me.setSail(0); wp = null; me.rud = 0; toast('Helmsman: we’re here. Anchor’s down.'); return }
+  if (t && d < (I ? 0 : 24) || I && Math.hypot(I.x - me.x, I.z - me.z) < I.R + 24) { me.anchor = true; me.setSail(0); wp = null; me.rud = 0; me.sailTo = false; toast(has('helm') ? 'Helmsman: we’re here. Anchor’s down.' : 'You’ve arrived. Anchor’s down.'); return }
   for (const J of islands) { const ax = J.x - me.x, az = J.z - me.z, q = Math.hypot(ax, az), keep = J.R + 22; if (J === I || q > keep + 45) continue; const a = Math.atan2(ax, az), o = angd(want, a), lim = q < keep ? 1.9 : 1.15; if (Math.abs(o) < lim) want = a + (o >= 0 ? lim : -lim) } me.rud = lerp(me.rud, clamp(angd(want, me.h) * 1.6, -1, 1), Math.min(1, dt * 2)); if (me.set === 0) me.setSail(2 / 3)
 }
 const WIND = a => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(((-a % TAU + TAU) % TAU) / (TAU / 8)) % 8];

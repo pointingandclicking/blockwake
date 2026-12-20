@@ -292,7 +292,7 @@ function collide(S, dt) {
   const rx = Math.sin(me.h) * me.v - Math.sin(S.h) * S.v, rz = Math.cos(me.h) * me.v - Math.cos(S.h) * S.v, hard = Math.max(rx * nx + rz * nz, Math.hypot(rx, rz) * .5);
   me.x -= nx * dt * 10 * q; me.z -= nz * dt * 10 * q; S.x += nx * dt * 10 * (1 - q); S.z += nz * dt * 10 * (1 - q);
   if (hard > 2 && clock > (S.ramT || 0)) { S.ramT = clock + 1.5; const n = 1 + (hard - 2) / 1.8; // the heavier ship, and the one ramming bow first, come off better
-    me.crash(p, n * q * 2 * (a && a.bow ? .5 : 1) * (1 - .2 * up('ram')), hard); S.mine = clock; S.crash(p, n * (1 - q) * 2 * (b && b.bow ? .5 : 1) * (1 + .4 * up('ram')), hard, a && a.bow ? 1.7 : 1.1); me.v *= .4; S.v *= .4; S.angry = clock + 40; shake = .7; splash(p.x, p.z, 16, 1.2); toast(a && a.bow ? `You rammed ${FOE[S.foe].n === 'The Dread Tide' ? 'the Dread Tide' : 'a ' + FOE[S.foe].n.toLowerCase()}` : 'Collision! Check the hull.') }
+    me.crash(p, n * q * 2 * (a && a.bow ? .5 : 1) * (1 - .2 * up('ram')) * (Navy.is(S) ? 2 + me.full.mass / 1200 : 1), hard); S.mine = clock; S.crash(p, n * (1 - q) * 2 * (b && b.bow ? .5 : 1) * (1 + .4 * up('ram')), hard, a && a.bow ? 1.7 : 1.1); me.v *= .4; S.v *= .4; S.angry = clock + 40; shake = .7; splash(p.x, p.z, 16, 1.2); toast(a && a.bow ? `You rammed ${FOE[S.foe].n === 'The Dread Tide' ? 'the Dread Tide' : 'a ' + FOE[S.foe].n.toLowerCase()}` : 'Collision! Check the hull.') }
 }
 // Two captains' ships touching. Each game moves and damages its own ship and tells the other what it was dealt, so a ram counts once whoever notices it first
 function ramPeer(p, S, dt) {
@@ -315,6 +315,7 @@ function hitShip(S, p, h = 1.8) { for (let y = Math.floor(p.y); y <= Math.floor(
 function deckSpot(S) { const h = S.helm || { x: CX, y: 4, z: 16, r: 0 }, d = DIR[h.r]; for (let up = 0; up < 8; up++) for (const [a, b] of [[-d[0], -d[1]], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [2, 0], [-2, 0], [0, 2]]) { const p = new V3(h.x + a + .5, h.y + up + .02, h.z + b + .5); if (!hitShip(S, p) && hitShip(S, p.clone().setY(p.y - 1.2))) return p } return new V3(h.x + .5, h.y + 2, h.z + .5) }
 const key = {}, tj = { x: 0, y: 0 };
 function walk(dt) {
+  if (pl.down) { pl.vy = 0; return }
   if (window.Show && Show.busy(dt)) return;
   const fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw); let f = (key.KeyW || key.ArrowUp ? 1 : 0) - (key.KeyS || key.ArrowDown ? 1 : 0) + -tj.y, s = (key.KeyD || key.ArrowRight ? 1 : 0) - (key.KeyA || key.ArrowLeft ? 1 : 0) + tj.x; const n = Math.hypot(f, s); if (n > 1) { f /= n; s /= n }
   const bt = 1 + .1 * Market.gear('boots'), sp = pl.carry ? 3.8 : key.ShiftLeft || TOUCH ? 7 : 4.8; let dx = (fx * f - fz * s) * sp * bt * dt, dz = (fz * f + fx * s) * sp * bt * dt; const jump = key.Space || pl.jump; pl.jump = 0;
@@ -338,7 +339,8 @@ function takeHelm() { pl.mode = 'helm'; pl.yaw = me.h; pl.pitch = -.22; me.ancho
 // What E does right now
 function action() {
   if (me.dead || pl.mode === 'leap') return null; if (pl.mode === 'room') return Room.action(); const talk = townTalk(); if (talk) return talk; const hall = Hall.action(); if (hall) return hall; const op = Outposts.action(); if (op) return op;
-  if (pl.on) return Board.action() || Deep.tail(); const sea_ = Deep.action(); if (sea_) return sea_; const extra = worldAction(); if (extra) return extra;
+  if (pl.down) return null; { const rv = Live.revive && Live.revive(); if (rv) return rv }
+  if (pl.on) return Board.action() || Deep.tail(); const sea_ = Deep.action() || Deep.chum(); if (sea_) return sea_; const extra = worldAction(); if (extra) return extra;
   if (pl.mode === 'helm') { if (inPort()) return { l: loot.length ? `Dock: repair, upgrade, sell ${loot.length} loot` : (boxVal() && Math.hypot(me.x, me.z) < 108 ? 'Dock and bank your strongbox' : 'Dock: repair and upgrade'), f: dock }; return { l: 'Leave the helm', f: () => { setScope(false); me.hold = me.h; leaveHelm(); if (me.anchor || me.set === 0) return; toast(has('helm') ? (wp ? 'Helmsman: aye, making for the mark' : 'Helmsman: holding this course') : 'Wheel lashed. She’ll hold this course and speed. X drops the anchor.') } } }
   if (pl.mode === 'gun') return { l: 'Step back from the gun', f: () => { pl.mode = 'deck' } };
   if (pl.mode === 'deck') {
@@ -394,18 +396,18 @@ function camera(dt) {
     camT.set(me.x + Math.cos(me.h) * out, me.y + ty + 2.5, me.z - Math.sin(me.h) * out).addScaledVector(d, -z); camT.y = Math.max(camT.y, waveH(camT.x, camT.z) + 1.2, ground(camT.x, camT.z) + 1); cam.position.copy(camT); cam.lookAt(_v.copy(camT).add(d)); swayCam(.22) }
   else if (pl.mode === 'leap' && pl.mv) { cam.position.copy(pl.p); cam.position.y += 1.6; cam.lookAt(_v.copy(cam.position).add(d)) }
   else if (pl.mode === 'land' && window.Show && Show.cam(d)) { hold.visible = false }
-  else if (pl.mode === 'land') { cam.position.copy(pl.p); cam.position.y += 1.78; cam.lookAt(_v.copy(cam.position).add(d)); if (pl.carry) { hold.visible = true; hold.position.copy(cam.position).addScaledVector(d, .82); hold.position.y -= .5; hold.rotation.set(0, pl.yaw, 0) } }
+  else if (pl.mode === 'land') { cam.position.copy(pl.p); cam.position.y += pl.down ? .35 : 1.78; cam.lookAt(_v.copy(cam.position).add(d)); if (pl.carry) { hold.visible = true; hold.position.copy(cam.position).addScaledVector(d, .82); hold.position.y -= .5; hold.rotation.set(0, pl.yaw, 0) } }
   else { const yw = pl.yaw + stand().h; d.set(Math.sin(yw) * Math.cos(pl.pitch), Math.sin(pl.pitch), Math.cos(yw) * Math.cos(pl.pitch)); if (pl.mode === 'gun') { if (!me.t[pl.gun]) { pl.mode = 'deck'; return } const g = me.gunPos(pl.gun).l, a = me.r[pl.gun] * Math.PI / 2; cam.position.copy(me.toW(_v2.set(g.x - Math.sin(a) * .9, g.y + .75, g.z - Math.cos(a) * .9))) } else cam.position.copy(stand().toW(_v2.copy(pl.p).setY(pl.p.y + 1.74))); cam.lookAt(_v.copy(cam.position).add(d)); swayCam(.6) }
   if (shake > 0) { shake -= dt; cam.position.x += rr(shake * .35); cam.position.y += rr(shake * .35) }
 }
 let ni = 0, last = 0, barrelT = 12, slowN = 0;
 function step(dt) {
   clock += dt; seaT += dt; calm = mode === 'yard' ? lerp(calm, .3, dt * 3) : lerp(calm, mode === 'sea' ? seaState() : 1, dt * .5); wind.a += Math.sin(clock * .02) * dt * .012;
-  Sound.step(dt); if (mode === 'sea') { Crew.step(dt); Outposts.step(dt); Fishing.step(dt); gearLook() } Outposts.sloop(dt);
+  Sound.step(dt); stepDown(dt); if (mode === 'sea') { Crew.step(dt); Outposts.step(dt); Fishing.step(dt); gearLook() } Outposts.sloop(dt);
   if (mode === 'sea' && pl.mode === 'room') { if (!modal) Room.walk(dt); stepIsle(dt); stepWorks(dt); pl.use = false; if (window.Live) Live.step(dt); return stepParts(dt) }
   stepTown(dt); stepFlags(dt); Flags.step(); Decor.step(dt); if (window.Show) Show.step(dt); if (window.Live && mode !== 'title') { Live.step(dt); Live.sky(dt) }
   if (mode === 'sea' || mode === 'lost') {
-    if (pl.mode === 'helm') { const s = (key.KeyA || key.ArrowLeft ? 1 : 0) - (key.KeyD || key.ArrowRight ? 1 : 0) - tj.x, h0 = me.h; me.rud = lerp(me.rud, clamp(s, -1, 1), Math.min(1, dt * 3)); me.step(dt); pl.yaw += me.h - h0 } else { if (mode === 'sea' && pl.mode === 'leap') Move.step(dt); else if (mode === 'sea' && pl.mode !== 'gun') walk(dt); if (me.anchor) me.rud = lerp(me.rud, 0, dt); else if (has('helm')) autoHelm(dt); else lashed(dt); me.step(dt) }
+    if (pl.mode === 'helm') { const s = (key.KeyA || key.ArrowLeft ? 1 : 0) - (key.KeyD || key.ArrowRight ? 1 : 0) - tj.x, h0 = me.h; me.rud = lerp(me.rud, clamp(s, -1, 1), Math.min(1, dt * 3)); me.step(dt); pl.yaw += me.h - h0 } else { if (mode === 'sea' && pl.mode === 'leap') Move.step(dt); else if (mode === 'sea' && pl.mode !== 'gun') walk(dt); if (me.anchor) me.rud = lerp(me.rud, 0, dt); else if (has('helm') || me.sailTo && wp) autoHelm(dt); else lashed(dt); me.step(dt) }
     if (pl.mode === 'gun' && mode === 'sea' && pl.gun >= 0) { const a = me.r[pl.gun] * Math.PI / 2; pl.yaw = a + clamp(angd(pl.yaw, a), -.62, .62); pl.pitch = clamp(pl.pitch, -.4, .55) }
     doRepair(dt); if (mode === 'sea') stepWorld(dt); for (const S of foes) stepFoe(S, dt); stepBalls(dt); Kraken.step(dt); Deep.step(dt); Board.step(dt); Mates.step(dt); Fort.step(dt); if (window.Fleet) Fleet.step(dt); Shots.step(dt); stepSway(dt); stepCrates(dt);
     barrelT -= dt; if (barrelT < 0) { barrelT = 22; const a = me.h + rr(1), d = 110 + Math.random() * 70, x = me.x + Math.sin(a) * d, z = me.z + Math.cos(a) * d; if (!islandAt(x, z) && crates.length < 14) { dropCrate(x, z, 0, ''); crates[crates.length - 1].planks = 15 } }
@@ -419,6 +421,6 @@ function draw() {
   drawIslands(); const near = [me, ...[...foes, ...(barge ? [barge] : []), ...(window.Live ? Live.ships() : [])].filter(S => !S.gone).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))]; near.forEach((S, i) => { if (S.foe) S.g.visible = Math.hypot(S.x - f.x, S.z - f.z) < 490; if (S.dirty && S.g.visible) S.remesh(); if (i < SHIPS) { seaU.on.value[i] = S.g.visible && !(S === me && UI.dry && mode === 'yard') ? 1 : 0; seaU.inv.value[i].copy(S.g.matrixWorld).invert(); seaU['dry' + i].value = S.tex } });
   if (me.helm) { lamp.position.copy(me.toW(new V3(CX + .5, me.helm.y + 3, me.helm.z + 2))); lamp.intensity = ni * 1.1 } stepRain(); renderer.render(scene, cam)
 }
-function frame(now) { requestAnimationFrame(frame); let dt = (now - last) / 1000; last = now; if (!(dt > 0)) return; if (dt > .045 && renderer.shadowMap.enabled) { if (++slowN > 90) { renderer.shadowMap.enabled = false; sun.castShadow = false; renderer.setPixelRatio(1); for (const k in M) M[k].needsUpdate = true } } else slowN = Math.max(0, slowN - 1); dt = Math.min(dt, .05); const pause = mode === 'sea' && modal; if (!document.hidden) { if (!pause) step(dt); else if (window.Live) Live.step(dt); ni = light(mode === 'yard' || pause ? 0 : dt); Room.frame(dt); camera(pause ? 0 : dt); updateAim(); draw(); UI.hud(dt) } }
+function frame(now) { requestAnimationFrame(frame); let dt = (now - last) / 1000; last = now; if (!(dt > 0)) return; if (dt > .045 && renderer.shadowMap.enabled) { if (++slowN > 90) { renderer.shadowMap.enabled = false; sun.castShadow = false; renderer.setPixelRatio(1); for (const k in M) M[k].needsUpdate = true } } else slowN = Math.max(0, slowN - 1); dt = Math.min(dt, .05); const pause = mode === 'sea' && modal && !['chart', 'cash', 'snd'].includes(modal); if (!document.hidden) { if (!pause) step(dt); else if (window.Live) Live.step(dt); ni = light(mode === 'yard' || pause ? 0 : dt); Room.frame(dt); camera(pause ? 0 : dt); updateAim(); draw(); UI.hud(dt) } }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = baseFov(); cam.updateProjectionMatrix() }
 addEventListener('resize', resize);
