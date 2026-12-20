@@ -48,6 +48,7 @@ Email sign-in is off by default, because Supabase's built-in sender only deliver
 | `town.js` | Harbour Rest on foot, its people, and tying up at a quay |
 | `casino.js` | Visiting and running casinos, betting |
 | `live.js` | Other captains' ships and people, waving, and chat |
+| `fleet.js` | One set of enemies for nearby captains: who runs each one, hits, handovers, islands and guests |
 | `net.js` | Sign-in, cloud saves, crews, invites, leaderboards |
 | `supabase/migrations` | Tables, access rules and the functions the game may call |
 
@@ -59,8 +60,9 @@ Email sign-in is off by default, because Supabase's built-in sender only deliver
 - **Chat goes through the database**, which filters words, blocks links, limits speed and then broadcasts. Messages are deleted after about 7 days. Three different captains reporting someone within a day mutes them for an hour. Read the `reports` table in Supabase. To mute someone yourself: `update public.captains set muted_until = now() + interval '7 days' where name = 'Name';`
 - **Public names are filtered** against the `blocked_words` table. Add a word with `insert into public.blocked_words values ('word');` in the SQL Editor.
 - **Casinos use game gold only.** Every roll and card for visitors happens in the database; owners at their own tables play with worthless house chips dealt in the browser. For visitors, bets are capped by what the vault can pay, and each player can buy at most 3,000 chips a day. Gold won, banked or looted this way never counts on the leaderboards. Purse gold itself still lives in the player's browser, so those daily caps are what limit forged gold. Don't add real-money purchases or cash-outs: that would make it real gambling, with the licensing that brings.
-- **Player battles are opt-in.** Only captains who both fly the black flag can hurt each other, and never within 170 m of Harbour Rest. The attacker's game reports a hit and the victim's game checks it (distance, rate, strength) before taking damage, so a cheater can dodge damage but can't deal impossible amounts.
-- **Enemies are per player.** Captains see and fight each other, but AI ships, sharks, whales and the kraken are separate in each player's game.
+- **Player battles.** The black flag goes up by itself once a signed-in captain has sunk three ships, and B lowers it for good ("sail in peace"). Only captains who both fly it can hurt each other, never within 170 m of Harbour Rest, at an island that welcomes them, or while fighting the kraken together. The attacker's game reports a hit and the victim's game checks it before taking damage.
+- **Shared enemies.** Ships, sharks, whales, the megalodon and the kraken are shared by captains within about 700 m. Each one is run by one captain's game and copied by the others, and passes to whoever it is dealing with. Hits on a copy are sent to the owner, who checks distance and rate. Treasure marks, floating crates and jobs are still your own.
+- **Islands** belong to each captain separately, so two captains can own the same one and each sees their own buildings there.
 
 ## Licences
 `vendor/` holds three.js r128 and supabase-js 2.119.2, both MIT. Their licences are alongside.
