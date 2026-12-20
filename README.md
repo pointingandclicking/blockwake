@@ -52,6 +52,7 @@ Email sign-in is off by default, because Supabase's built-in sender only deliver
 | `room.js` | The casino interior: tables, dice, wheel, reels, cards |
 | `town.js` | Harbour Rest on foot, its people, and tying up at a quay |
 | `market.js` | Each townsperson's counter: goods, gear, the vault, maps, the daily order |
+| `bank.js` | The walk-in bank: vault, loans, savings, and selling buildings and islands |
 | `trade.js` | Planks, iron, canvas and fire shot: prices, paid production at island works, refits, camps and the captains' market |
 | `mates.js` | Hired fighters, and the jointed pirate figures |
 | `fort.js` | Blackrib Fort: the garrison, waves, boss and sharing the fight between captains |

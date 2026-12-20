@@ -27,11 +27,19 @@ window.Isles = (() => {
       const k = s.id + s.b.join() + (s.guest || 0) + Flags.ok(save.flag); if (k === sig && performance.now() - t0 < 6e5) return; const from = s.id, r = await Net.call('isle_claim', { p_isle: s.id, p_built: s.b, p_guest: s.guest || 0, p_else: near(s.id), p_flag: Flags.ok(save.flag) || 'none' }); if (save.isle !== s) return; sig = k; t0 = performance.now();
       if (r && Number.isInteger(r.isle) && r.isle !== s.id) { move(r.isle); sig = ''; I_.note = `${r.by ? `${r.by} already owns ${islands[from].name}, so y` : 'Y'}our settlement is now on ${islands[r.isle].name}, with everything you built.`; toast(I_.note); setTimeout(() => toast(I_.note), 5000) } else if (r && r.isle === null) toast(`Every island is taken, so you’re sharing ${islands[s.id].name} with ${r.by}`)
       await I_.refresh()
-    } catch (e) { } finally { busy = false }
+    } catch (e) { if (/island was sold/.test(e.message)) await sold().catch(() => { }) } finally { busy = false }
   };
+  /* ---------- islands changing hands ---------- */
+  I_.deeds = []; I_.deedsRefresh = async () => { if (!Net.on) return; try { const l = await Net.ask('deeds'); if (Array.isArray(l)) { I_.deeds = l.filter(d => d && islands[d.isle] && d.price > 0 && typeof d.name === 'string').map(d => ({ isle: d.isle, price: d.price | 0, name: d.name.slice(0, 24), tag: String(d.tag), mine: !!d.mine, title: typeof d.title === 'string' ? d.title.slice(0, 24) : '', built: (Array.isArray(d.built) ? d.built : []).filter(k => BB[k]) })); if (modal === 'port' && !$('p_isle').hidden && document.activeElement.tagName !== 'INPUT') portUI() } } catch (e) { } };
+  const still = async f => { for (let i = 0; i < 40 && busy; i++) await new Promise(q => setTimeout(q, 150)); busy = true; try { return await f() } finally { busy = false } }; // never while a claim is in the air
+  I_.deedPost = (n, l) => still(async () => { await Net.call('deed_post', { p_price: n, p_lvl: l }); await I_.deedsRefresh() }); I_.deedCancel = () => still(async () => { try { await Net.call('deed_cancel') } finally { sig = ''; await I_.deedsRefresh() } });
+  I_.deedDrop = () => still(async () => { const id = save.isle.id; try { await Net.call('deed_drop') } catch (e) { if (/sold/.test(e.message)) sig = ''; throw e } M_.delete(id); sig = '' });
+  I_.deedBuy = d => still(async () => { if (save.isle) throw new Error('Sell your own island first'); if (purse() < d.price) throw new Error(`That costs ${d.price.toLocaleString()} gold`); save.gold -= d.price; let r; try { r = await Net.call('deed_buy', { p_isle: d.isle, p_price: d.price }) } catch (e) { save.gold += d.price; Net.skip(d.price); I_.deedsRefresh(); throw e } const o = M_.get(d.isle); clearPlace(d.isle); save.isle = { id: r.isle, b: (r.built || []).filter(k => BB[k]), bank: 0, guest: 0, deco: o ? o.deco : [], wl: clamp(r.lvl | 0, 1, 3), fresh: 1 }; if (o) { o.mine = true; o.tag = Live.tag } sig = ''; raise(); store(); Promise.resolve(Net.push(true)).catch(() => { }); await I_.refresh(); I_.load(r.isle); I_.deedsRefresh() });
+  const sold = async () => { const r = await Net.call('deed_sold'); if (!r) return; const n = save.isle ? Show.name(islands[save.isle.id]) : 'Your island'; if (save.isle) M_.delete(save.isle.id); Bank.gone(); sig = ''; await Net.call('deed_sold', { p_done: true }); toast(`${r.buyer} bought ${n} for ${(r.price | 0).toLocaleString()} gold`); SFX.coin(); Trade.collect(); I_.refresh(); I_.deedsRefresh() };
+  I_.deed = m => { if (!m || !islands[m.isle]) return; const n = String(m.name || '').slice(0, 24), I = islands[m.isle]; if (m.t === 'sold' && m.tag === Live.tag) { sig = ''; I_.sync() } else if (m.t === 'new' && m.tag !== Live.tag) toast(`${n} is selling ${Show.name(I)} for ${(m.price | 0).toLocaleString()} gold. See the deeds clerk at the bank.`); else if (m.t === 'free' && m.tag !== Live.tag) { M_.delete(m.isle); drop(m.isle); toast(`${I.name} is free to claim`) } else if (m.t === 'sold' && m.by !== Live.tag) toast(`${n} bought ${Show.name(I)}`); I_.refresh(); I_.deedsRefresh() };
   // Buying: the server has to agree that it's free before any gold changes hands
   I_.buy = async id => { if (signed()) { let r; try { r = await Net.call('isle_claim', { p_isle: id, p_built: [], p_guest: 0 }) } catch (e) { if (NEW_.test(e.message)) return id; throw e } if (r.isle !== id) id = r.isle } return id };
-  I_.login = async () => { await I_.refresh(); await I_.sync() };
+  I_.login = async () => { await I_.refresh(); I_.deedsRefresh(); await I_.sync() };
 
   /* ---------- settlements in the world ---------- */
   const drop = id => { if (estates['o' + id]) raise('o' + id, null, null) };
@@ -42,6 +50,7 @@ window.Isles = (() => {
       else if (E && o && E.deco !== o.deco) { E.deco = o.deco; Decor.build(E) }
       // their casino opens its doors to you when you get close
       if (o && d < I.R + 130 && o.built.includes('casino') && !other && signed() && window.Casino && !tried.has(I.id)) { tried.add(I.id); setTimeout(() => tried.delete(I.id), 60000); Casino.at(o.name, I.id) } }
+    for (const m of [...marks]) if (I_.owner(m.I.id) && m.dig < 1) { scene.remove(m.m); marks.splice(marks.indexOf(m), 1); addMark() } // nobody buries treasure, or guards it, on an island where somebody lives
     if (!did) Trade.raiseCamps(h);
     const q = islandAt(h.x, h.z, 55), o = mode === 'sea' && q && q.id ? I_.owner(q.id) : null; if (o !== hailed && (!o || !hailed || o.id !== hailed.id)) { hailed = o; if (o) toast(I_.welcome(o) ? `${Show.name(islands[o.id])}, home of ${o.name}.${o.worth ? ` Worth ${o.worth.toLocaleString()} gold.` : ''} You’re welcome here, and nobody can fight.` : `${islands[o.id].name}, home of ${o.name}. They’re not taking visitors.`) }
   }, 900); setInterval(() => { if (!document.hidden) I_.refresh() }, 90000);
