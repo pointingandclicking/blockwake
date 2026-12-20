@@ -191,9 +191,10 @@ function floodAt(t, k, wet) {
 }
 // enclosed air below level k: what a breach takes away
 const airAt = (t, k) => { const w = new Uint8Array(N); floodAt(t, k, w); let n = 0; for (let i = 0; i < k * W * L; i++) if (!w[i] && !(t[i] && B[t[i]].tight)) n++; return n };
+const clamp_ = (a, b, c) => Math.max(b, Math.min(c, a));
 function hydro(t) {
-  let mass = 0, mx = 0, mz = 0, my = 0, n = 0, sails = 0, eng = 0, crates = 0, helm = -1, guns = [], len0 = L, len1 = 0, w0 = W, w1 = 0, cost = 0, hull = 0;
-  for (let i = 0; i < N; i++) { const k = t[i]; if (!k) continue; const b = B[k], y = i / (W * L) | 0, j = i % (W * L), x = j % W, z = j / W | 0; n++; mass += b.m; mx += b.m * x; mz += b.m * z; my += b.m * y; cost += b.cost || 0; if (b.tight) hull++; if (k === T.sail) sails++; if (k === T.engine) eng++; if (k === T.crate) crates++; if (k === T.helm) helm = i; if (b.gun) guns.push(i); if (b.tight && y < 6) { len0 = Math.min(len0, z); len1 = Math.max(len1, z); w0 = Math.min(w0, x); w1 = Math.max(w1, x) } }
+  let mass = 0, mx = 0, mz = 0, my = 0, n = 0, sails = 0, eng = 0, crates = 0, helm = -1, guns = [], len0 = L, len1 = 0, w0 = W, w1 = 0, cost = 0, hull = 0; const poles = new Map();
+  for (let i = 0; i < N; i++) { const k = t[i]; if (!k) continue; const b = B[k], y = i / (W * L) | 0, j = i % (W * L), x = j % W, z = j / W | 0; n++; mass += b.m; mx += b.m * x; mz += b.m * z; my += b.m * y; cost += b.cost || 0; if (b.tight) hull++; if (k === T.sail) sails++; if (k === T.mast) poles.set(j, (poles.get(j) || 0) + 1); if (k === T.engine) eng++; if (k === T.crate) crates++; if (k === T.helm) helm = i; if (b.gun) guns.push(i); if (b.tight && y < 6) { len0 = Math.min(len0, z); len1 = Math.max(len1, z); w0 = Math.min(w0, x); w1 = Math.max(w1, x) } }
   const wet = new Uint8Array(N), D = [0]; let draft = -1, rim = HL, lv = 0;
   for (let k = 1; k <= HL; k++) { D[k] = floodAt(t, k, wet); if (draft < 0 && D[k] >= mass && mass > 0) { draft = k - 1 + (mass - D[k - 1]) / Math.max(.01, D[k] - D[k - 1]); if (D[k] === D[k - 1]) draft = k - 1; lv = k } if (draft >= 0 && D[k] < D[k - 1]) { rim = k - 1; break } }
   const floats = draft >= 0, col = new Uint8Array(W * L * 4); let bx = 0, bz = 0, bn = 0;
@@ -204,9 +205,11 @@ function hydro(t) {
     for (let z = 0; z < L; z++) for (let x = 0; x < W; x++) { const j = (z * W + x) * 4; if (col[j + 1] >= top && top === rim) col[j + 1] = rim + 1 }
   }
   const len = Math.max(1, len1 - len0 + 1), wid = Math.max(1, w1 - w0 + 1), dr = floats ? draft : 3;
-  const front = wid * Math.max(.6, dr) * .55 + mass * .022 + len * .05, top = Math.min(19, 2 + 5.2 * Math.sqrt((sails * .5 + eng * 8) / front));
-  return { n, mass, cost, hull, sails, eng, crates, helm, guns, floats, draft, rim, free: floats ? rim - draft : 0, col, len, wid, front,
-    top: sails + eng ? top : 1, turn: .62 * Math.pow(13 / Math.max(7, len), .7) * Math.pow(170 / Math.max(90, mass), .2), hold: 3 + crates * 2,
+  // Sail only pulls as hard as the masts can carry, and engines crowd each other out. Masts side by side count as one
+  const up_ = []; for (const [j, c] of [...poles].sort((a, b) => b[1] - a[1])) if (c > 3 && !up_.some(q => Math.abs(q[0] % W - j % W) < 3 && Math.abs((q[0] / W | 0) - (j / W | 0)) < 3)) up_.push([j, c]); const carry = up_.reduce((a, q) => a + Math.min(16, q[1]) * 7, 0), push = (Math.min(sails, carry) + Math.max(0, sails - carry) * .08) * .5, steam = (eng <= 4 ? eng : 4 + 4 * (1 - Math.exp((4 - eng) / 8))) * 8;
+  const front = wid * Math.max(.6, dr) * .55 + mass * .022 + len * .05, top = Math.min(19, 2 + 5.2 * Math.sqrt((push + steam) / front));
+  return { n, masts: up_.length, carry, push, steam, mass, cost, hull, sails, eng, crates, helm, guns, floats, draft, rim, free: floats ? rim - draft : 0, col, len, wid, front,
+    top: sails + eng ? top : 1, turn: .62 * Math.pow(13 / Math.max(7, len), .7) * Math.pow(170 / Math.max(90, mass), .2) * Math.pow(900 / Math.max(900, mass), .35), pick: clamp_(Math.pow(420 / Math.max(90, mass), .35), .55, 1.25), hold: 3 + crates * 2,
     lx: n && bn ? mx / mass - bx / bn : 0, lz: n && bn ? mz / mass - bz / bn : 0 };
 }
 
@@ -292,14 +295,25 @@ const SHOP = [
   { n: 'Leviathan', price: 14000, d: 'Long guns, iron belt, engines and gold trim.', f: leviathan }];
 // Give every nth gun aboard a different kind
 const regun = (d, k, n, o = 0) => { let q = o; for (let i = 0; i < N; i++) if (d.t[i] === T.cannon || d.t[i] === T.long) if ((q++ >> 1) % n === 0) d.t[i] = k };
+// Georgian men-of-war: black sides, a yellow band along every gun deck with black ports, coppered below the water, white sails and a gilded stern
+function royal(o, g) {
+  const d = makeShip({ hullC: 4, trimC: 4, wallC: 7, sailC: 3, deckC: 2, figC: 5, crates: 2, ...o }), { deck, castle = 0, len } = o, z0 = (L - len) >> 1, A = W * L, low = o.low ? deck - 2 : -9, gunZ = new Set(o.guns.map(z => z0 + z)), solid = i => i >= 0 && d.t[i] === T.plank;
+  for (let i = 0; i < N; i++) { if (d.t[i] !== T.plank) continue; const y = i / A | 0, z = (i % A) / W | 0, x = i % A % W, out = x === 0 || x === W - 1 || !d.t[i - 1] || !d.t[i + 1] || !d.t[i - W] || !d.t[i + W]; if (!out) continue;
+    if (y < 2) { d.t[i] = T.copper; d.c[i] = 0 } else if (y === low || y === deck + 1) d.c[i] = 7; else if (deck > 7 && y === deck - 4) d.c[i] = (z - z0) % 3 === 1 ? 4 : 7; else if (y > deck + 1 && castle && z < z0 + castle + 1) d.c[i] = y === deck + 3 ? 4 : y === deck + 2 ? 7 : 4; else if (y <= deck) d.c[i] = 4 }
+  if (castle) for (let y = Math.max(3, deck - 1); y <= deck + 2; y++) for (let x = 1; x < W - 1; x++) { const i = ix(x, y, z0); if (!solid(i) && d.t[i] !== T.glass) continue; const r = y - deck; if (r === -1 || r === 1) { if (Math.abs(x - CX) % 2) { d.t[i] = T.glass; d.c[i] = 0 } else d.t[i] = T.gold } else if (Math.abs(x - CX) >= (o.half - 1)) d.t[i] = T.gold }
+  put(d, CX, deck + (castle ? 5 : 3), z0, T.mast, 0, 1); put(d, CX, deck + (castle ? 4 : 2), z0, T.mast, 0, 1); put(d, CX, deck + (castle ? 6 : 4), z0, T.flag, 0, 3); for (let q = 1; q < 4; q++) put(d, CX, deck + 1 + Math.min(2, q), z0 + len - 1 + q, T.log, 0, 1);
+  if (g.chain) regun(d, T.chain, g.chain); if (g.long) regun(d, T.long, g.long, 1); if (g.carro) regun(d, T.carro, g.carro, 2); return d
+}
 const FOES = {
   trader: () => makeShip({ len: 23, half: 4, deck: 3, hullC: 2, trimC: 8, wallC: 3, sailC: 3, stripe: 8, masts: [[8, 4, 3, 10, 3], [16, 3, 3, 8, 2]], guns: [], figC: 8, crates: 4 }),
   raider: () => makeShip({ len: 17, half: 3, deck: 3, hullC: 4, trimC: 1, wallC: 4, sailC: 5, masts: [[9, 3, 3, 8, 2]], guns: [5, 10], figC: 5, skull: 1 }),
   marauder: () => makeShip({ len: 23, half: 4, deck: 3, hullC: 4, trimC: 5, wallC: 4, sailC: 4, castle: 6, masts: [[10, 4, 4, 10, 3], [17, 3, 4, 9, 3]], guns: [8, 12, 15], figC: 5, skull: 1 }),
   hunter: () => { const d = makeShip({ len: 29, half: 4, deck: 5, hullC: 10, trimC: 7, wallC: 3, sailC: 3, stripe: 10, deckC: 0, castle: 8, masts: [[11, 5, 3, 10, 4], [20, 4, 3, 9, 3]], guns: [9, 13, 17, 21], low: [11, 15, 19], figC: 7 }); regun(d, T.chain, 4); return d },
-  cutter: () => makeShip({ len: 21, half: 3, deck: 4, hullC: 10, trimC: 7, wallC: 3, sailC: 3, stripe: 3, masts: [[11, 4, 3, 10, 3]], guns: [7, 12, 15], figC: 7 }),
-  frigate: () => { const d = makeShip({ len: 29, half: 4, deck: 5, hullC: 3, trimC: 10, wallC: 10, sailC: 3, stripe: 10, castle: 8, masts: [[11, 5, 3, 10, 4], [20, 4, 3, 9, 3]], guns: [10, 14, 18, 22], low: [11, 15, 19], figC: 7 }); regun(d, T.chain, 4); return d },
-  flagship: () => { const d = makeShip({ len: 31, half: 5, deck: 6, hullC: 10, trimC: 7, wallC: 3, sailC: 3, stripe: 3, castle: 8, masts: [[12, 5, 3, 10, 4], [21, 4, 3, 9, 4]], guns: [10, 13, 16, 19, 22], low: [8, 12, 16, 20], figC: 7 }); regun(d, T.carro, 4); return d },
+  cutter: () => royal({ len: 21, half: 3, deck: 4, masts: [[11, 4, 3, 11, 3]], guns: [5, 8, 11, 14] }, { [T.cannon]: 1 }),
+  frigate: () => royal({ len: 30, half: 4, deck: 6, castle: 8, masts: [[4, 2, 4, 9, 2], [13, 4, 3, 12, 4], [21, 4, 3, 11, 3]], guns: [9, 12, 15, 18, 21], low: [8, 11, 14, 17, 20] }, { chain: 4 }),
+  liner: () => royal({ len: 32, half: 5, deck: 6, castle: 9, masts: [[4, 3, 4, 10, 2], [14, 5, 3, 13, 4], [24, 4, 3, 12, 3]], guns: [10, 13, 16, 19, 22, 25], low: [9, 12, 15, 18, 21, 24] }, { long: 3 }),
+  flagship: () => royal({ len: 33, half: 6, deck: 8, castle: 10, masts: [[4, 3, 4, 10, 3], [13, 6, 3, 13, 5], [22, 5, 3, 12, 4]], guns: [10, 13, 16, 19, 22, 25, 28], low: [9, 12, 15, 18, 21, 24, 27] }, { long: 3, carro: 4 }),
+  warlord: () => { const d = makeShip({ len: 32, half: 5, deck: 6, hullC: 4, trimC: 5, wallC: 5, deckC: 1, sailC: 4, stripe: 5, castle: 9, masts: [[4, 3, 4, 9, 2], [14, 5, 3, 12, 4], [24, 4, 3, 11, 3]], guns: [10, 13, 16, 19, 22, 25], low: [9, 12, 15, 18, 21], figC: 3, skull: 1 }); regun(d, T.carro, 3); regun(d, T.mortar, 5, 2); return d },
   iron: () => { const d = SHOP[4].f(); regun(d, T.carro, 2); return d },
   dread: () => { const d = makeShip({ len: 31, half: 5, deck: 6, hullC: 4, trimC: 11, wallC: 11, sailC: 11, castle: 8, masts: [[12, 5, 3, 10, 4], [21, 4, 3, 9, 4]], guns: [11, 16, 20], low: [8, 12, 16, 20], figC: 11, skull: 1 }); regun(d, T.mortar, 4); return d }
 };

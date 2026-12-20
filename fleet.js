@@ -4,7 +4,7 @@
    Ghosts follow the owner's reports. Hits on a ghost are sent to the owner as claims, who checks and applies them.
    Ownership moves to whoever the enemy is dealing with, so it always fights on the screen of the captain it's fighting. */
 window.Fleet = (() => {
-  const F = {}, G = new Map(), KS = ['trader', 'raider', 'marauder', 'dread', 'hunter', 'iron', 'cutter', 'frigate', 'flagship'], sid = Math.random().toString(36).slice(2, 7), tomb = new Map(), now = () => performance.now() / 1000, r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000, fin = (v, lo, hi, d = 0) => Number.isFinite(v) ? clamp(v, lo, hi) : d;
+  const F = {}, G = new Map(), KS = ['trader', 'raider', 'marauder', 'dread', 'hunter', 'iron', 'cutter', 'frigate', 'flagship', 'liner', 'warlord'], sid = Math.random().toString(36).slice(2, 7), tomb = new Map(), now = () => performance.now() / 1000, r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000, fin = (v, lo, hi, d = 0) => Number.isFinite(v) ? clamp(v, lo, hi) : d;
   const START = foes.map((S, i) => { S.slot = i; return S.foe }), lost = {}; let seq = 0, queue = [], shotQ = [], tickT = 0, was = false, lastK = -1, kAt = 0, isleSig = '', isleAt = 0, nPeers = 0, flagSig = null, flagAt = 0;
   const peers = () => [...Live.peers.values()].filter(p => p.S && p.t && p.has && p.X != null && performance.now() - p.at < 14000), act_ = p => p.t.m !== 3 && p.t.m !== 4, awake = () => mode === 'sea' && !modal && pl.mode !== 'room' && !me.dead && !document.hidden, dist = (p, o) => Math.hypot(p.X - o.x, p.Z - o.z), nid = () => sid + (seq++).toString(36), tell = (e, d) => Live.tell(e, d);
   const nearest = (o, max, ok = act_) => { let b = null, bd = max; for (const p of peers()) { const d = dist(p, o); if (d < bd && ok(p)) { b = p; bd = d } } return b && { p: b, d: bd } };
@@ -44,7 +44,7 @@ window.Fleet = (() => {
     n.h += n.w * dt; n.x += Math.sin(n.h) * n.v * dt; n.z += Math.cos(n.h) * n.v * dt; n.w *= Math.max(0, 1 - dt * .4); if (Math.hypot(S.x - n.x, S.z - n.z) > 50) { S.x = n.x; S.z = n.z; S.h = n.h } const k = 1 - Math.exp(-dt * 2.2); S.x += Math.sin(n.h) * n.v * dt + (n.x - S.x) * k; S.z += Math.cos(n.h) * n.v * dt + (n.z - S.z) * k; S.h += n.w * dt + angd(n.h, S.h) * k; S.v = n.v; S.rud = clamp(n.w * 2, -1, 1); S.draft += (n.d - S.draft) * k; S.setSail(n.s); S.ride(dt); S.g.visible = d < 490;
     if (S.ms != null && clock > (S.clm || 0) + .8) mend(S); if (n.f & 4 && !S.took) S.took = 1; S.tok = S.hunt = S.flee = 0; S.seek = n.f & 16 ? 1 : 0;
     if (n.a >= 0 && clock > (S.clm || 0) + 1.2 && S.alive !== n.a) { if (S.alive == null) S.alive = n.a; else if (n.a < S.alive) Board.lose(S); else { Board.drop(S); S.alive = n.a } }
-    if ((stand() === S || S.held > clock) && clock > (S.rqT || 0)) { S.rqT = clock + 1.5; say([3, S.id]) } if (d < 36 && !me.dead && !(S.held > clock) && pl.on !== S) collide(S, dt)
+    if ((stand() === S || S.held > clock) && clock > (S.rqT || 0)) { S.rqT = clock + 1.5; say([3, S.id]) } if (d < 36 && !me.dead && !(S.held > clock) && pl.on !== S && !haven()) collide(S, dt)
   };
 
   /* ---------- claims: what you did to someone else's enemy ---------- */

@@ -43,7 +43,7 @@ Email sign-in is off by default, because Supabase's built-in sender only deliver
 | `kraken.js` | The storm kraken, pistol balls, and how the view rocks with the ship |
 | `deep.js` | Swimming, ladders, sharks, whales, the megalodon, fish, clams, the harpoon |
 | `board.js` | Infamy, enemy crews, boarding and plunder, bounty hunters, player battles |
-| `navy.js` | Wanted level, navy patrols and the armada, gold they seize, paying them off |
+| `navy.js` | The Royal Navy: wanted stars, fleets from a cutter to a first-rate, and pirate men-of-war |
 | `island.js` | Your island: plans, the works crew, strongbox runs, thieves, wrecks |
 | `flags.js` | Drawing your own flag, and flying it from ships, islands and the chart |
 | `treasures.js` | Every showpiece: rides, games, rares, trophies and relics, and the island ground colours |
