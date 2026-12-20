@@ -21,5 +21,17 @@ const Ledger = (() => {
   // The ticker: what other captains have up, one at a time
   let n = 0; setInterval(() => { const b = $('tick'), l = (Trade.offers() || []).filter(o => !o.mine); b.hidden = !l.length || mode === 'title'; if (b.hidden) return; const o = l[n++ % l.length], g = { planks: 'planks', iron: 'iron', cloth: 'canvas', shot: 'fire shot' }[o.good]; b.textContent = o.kind === 'sell' ? `${o.name} sells ${num(o.qty)} ${g} at ${o.price}` : `${o.name} wants ${num(o.qty)} ${g}, pays ${o.price}`; b.title = 'Open the goods market'; }, 5000);
   $('tick').onclick = () => { if (mode === 'sea' || mode === 'yard') UI.port('', 'goods') };
+  /* ---------- the sea menu (Tab): everything you'd check mid-voyage, in one place ---------- */
+  const side = () => { let v = TOUCH; try { const s = localStorage.getItem('blockwake.side'); if (s !== null) v = s === '1' } catch (e) { } return v };
+  const lean = () => document.body.classList.toggle('lean', !side()); lean();
+  K.menu = () => { if (mode !== 'sea') return; const out = [], h = t => out.push(el('h3', '', t)), grid = rows => { const d = el('div', 'cg'); for (const [a, b] of rows) d.append(el('span', '', a), el('b', '', b)); out.push(d) }, I = save.isle, w = Trade.works ? Trade.works() : null;
+    const B = [['Chart', 'M', 'hMap'], ['Money', 'L', 'hCash'], ['Sound', 'K', 'hSnd'], ['Keys', 'H', 'hKeys'], [$('hChat').textContent || 'Hide chat', 'C', 'hChat'], ['Go home', '', 'hTow'], ...(!$('hDecor').hidden ? [['Decorate', 'N', 'hDecor']] : []), ...(!$('hIsle').hidden ? [[$('hIsle').textContent, 'I', 'hIsle']] : [])];
+    $('seaB').replaceChildren(...B.map(([n, k, id]) => { const b = el('button', '', n); if (k) { const q = el('kbd', '', k); b.append(q) } b.onclick = () => { closeM(); $(id).click() }; return b }));
+    h('Money'); grid([['In your purse', num(save.gold)], ...(I ? [['Waiting on your island', num(I.bank || 0)]] : []), ...(save.loans.length ? [['You owe the bank', `${num(Bank.owed())}${Bank.late() ? ', overdue' : ''}`]] : []), ['All together', num(K.worth())]]);
+    h('Your job'); out.push(el('p', 'gs', save.job && typeof jobText === 'function' ? jobText() : 'No job right now. The harbour board has work when you dock.'));
+    if (I) { h(window.Show ? Show.name(islands[I.id]) : 'Your island'); grid([['Buildings', `${(I.b || []).length}`], ['Earning', `${num(income() * 60)} gold an hour`], ...(w ? [[`Your ${w.n.toLowerCase()}`, w.q > 0 ? `${num(w.rate * 60)} ${w.g} an hour, ${num(w.q)} to go` : 'idle']] : []), ['Strongbox', (I.bank || 0) >= 100 ? `${num(I.bank)} ready. Load it at your island with E` : 'nothing worth carrying yet']]) }
+    const l = (Trade.offers() || []).filter(o => !o.mine).slice(0, 6), G = { planks: 'planks', iron: 'iron', cloth: 'canvas', shot: 'fire shot' }; h('Other captains’ offers'); if (l.length) grid(l.map(o => [o.name, o.kind === 'sell' ? `selling ${num(o.qty)} ${G[o.good] || o.good} at ${o.price}` : `wants ${num(o.qty)} ${G[o.good] || o.good}, pays ${o.price}`])); out.push(el('p', 'gs', `${l.length ? '' : 'Nothing up right now. '}You can trade at Harbour Rest, the two trading posts, or another captain’s jetty.`));
+    $('seaL').replaceChildren(...out); $('seaG').textContent = `${num(save.gold)} gold`; const c = $('seaSide'); c.checked = side(); c.onchange = () => { try { localStorage.setItem('blockwake.side', c.checked ? '1' : '0') } catch (e) { } lean() }; open_('seaM') };
+  $('hMenu').onclick = () => K.menu();
   return K
 })();
