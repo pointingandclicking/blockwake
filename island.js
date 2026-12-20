@@ -13,10 +13,10 @@ const BUILD = [
   { k: 'mine', n: 'Gold mine', c: 5500, m: 7, need: ['roads', 'cottages'], inc: 28, d: 'Good income from the hill.' },
   { k: 'tower', n: 'Watchtower', c: 3800, m: 6, need: ['roads'], d: 'Fires on enemies near the island, and scares thieves off.' },
   { k: 'tavern', n: 'Tavern', c: 3800, m: 6, need: ['cottages'], inc: 10, d: 'Crew wages are halved.' },
-  { k: 'mill', n: 'Lumberyard', c: 3600, m: 5, need: ['jetty'], trade: 1, d: 'Saws planks for your own ships, or to sell to other captains.' },
-  { k: 'forge', n: 'Foundry', c: 4800, m: 6, need: ['jetty'], trade: 1, d: 'Smelts iron for guns, plates and big upgrades.' },
-  { k: 'loft', n: 'Sail loft', c: 4200, m: 6, need: ['jetty'], trade: 1, d: 'Weaves canvas for sails and rigging.' },
-  { k: 'powder', n: 'Powder mill', c: 4200, m: 6, need: ['jetty'], trade: 1, d: 'Packs fire shot that hits 40% harder.' },
+  { k: 'mill', n: 'Lumberyard', c: 3600, m: 5, need: ['jetty'], trade: 1, d: 'Saws planks for about 2 gold each, to use or sell to other captains.' },
+  { k: 'forge', n: 'Foundry', c: 4800, m: 6, need: ['jetty'], trade: 1, d: 'Smelts iron for about 8 gold each, for guns, plates and big upgrades.' },
+  { k: 'loft', n: 'Sail loft', c: 4200, m: 6, need: ['jetty'], trade: 1, d: 'Weaves canvas for about 5 gold each, for sails and rigging.' },
+  { k: 'powder', n: 'Powder mill', c: 4200, m: 6, need: ['jetty'], trade: 1, d: 'Packs fire shot for about 2 gold each. It hits 40% harder.' },
   { k: 'manor', n: 'Captain’s manor', c: 12000, m: 12, need: ['roads', 'cottages', 'tavern'], inc: 36, d: 'Your flag over the island, and wealthy guests.' },
   { k: 'casino', n: 'Casino', c: 16000, m: 15, need: ['roads', 'cottages', 'tower'], inc: 24, d: 'Locals play every day, and real captains can sail in and gamble their gold at your tables.' }];
 const BB = Object.fromEntries(BUILD.map(b => [b.k, b]));
@@ -142,7 +142,7 @@ const worksShort = () => { const w = save.works; if (!w || w.phase === 'back') r
 setInterval(() => { if (modal !== 'port' || !save.isle) return; setT('worksT', worksText()); show('worksW', !!save.works && save.works.phase === 'work'); $('worksB').style.width = worksPct() + '%'; const q = save.works && save.works.q[0], b = document.querySelector(`#isle [data-id="b${q}"]`); if (b && save.works.phase === 'work') b.textContent = Math.floor(worksPct()) + '%'; else if (!save.works !== !UI.hadWorks || (save.isle.b.length !== UI.nBuilt)) { UI.hadWorks = !!save.works; UI.nBuilt = save.isle.b.length; portUI() } }, 1000);
 let hidAt = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { hidAt = Date.now(); return } if (!hidAt || !me || !save.works || Date.now() - hidAt < 3000) return; catchUp({ ts: hidAt }); if (barge) { barge.free(); barge = null } clearGang(); worksStep = -1; raise() });
 function clearGang() { gang.forEach(m => scene.remove(m)); gang = [] }
-function finish() { const w = save.works, k = w.q.shift(); save.isle.b.push(k); if (BB[k].trade) { save.isle.wk = 0; save.isle.wl = 1 } w.t = 0; worksStep = -1; if (!w.q.length) { w.phase = 'back'; w.age = 0; clearGang() } raise(); store(); window.Casino && Casino.sync() ; return BB[k].n }
+function finish() { const w = save.works, k = w.q.shift(); save.isle.b.push(k); if (BB[k].trade) { save.isle.wk = save.isle.wq = save.isle.wa = 0; save.isle.wl = 1 } w.t = 0; worksStep = -1; if (!w.q.length) { w.phase = 'back'; w.age = 0; clearGang() } raise(); store(); window.Casino && Casino.sync() ; return BB[k].n }
 function stepWorks(dt) {
   const w = save.works; if (!w || !save.isle) { if (barge) { barge.free(); barge = null; clearGang() } return } const I = islands[save.isle.id], park = offIsle(I, .42, 27);
   if (!barge) { barge = new Ship(FOES.works(), 'works'); barge.slow = .8; barge.x = w.phase === 'work' ? park.x : w.x; barge.z = w.phase === 'work' ? park.z : w.z; barge.h = w.phase === 'work' ? park.h + 1.5 : 0 } w.age += dt;

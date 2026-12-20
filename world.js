@@ -88,7 +88,7 @@ function stepCrew(dt) {
   if (has('gun') && !holdFire && (gunT -= dt) < 0) { gunT = .3; for (const S of foes) { if (S.gone || S.foe === 'trader' || !(S.tok || S.angry > clock || S.flee || S.gh && S.n.f & 3)) continue; const d = Math.hypot(S.x - me.x, S.z - me.z); if (d > 88) continue; const t = d / 56, tgt = new V3(S.x + Math.sin(S.h) * S.v * t + rr(2), S.y + S.draft + .6 + Math.random(), S.z + Math.cos(S.h) * S.v * t + rr(2)); for (const i of me.guns()) { if (!me.ready(i) || i === pl.gun && pl.mode === 'gun') continue; const a = me.aimDir(i, tgt); if (Math.abs(a.off) < .5 && a.reach) { me.fire(i, a.dir, .03); balls[balls.length - 1].auto = 1; me.cool.set(i, clock + (me.cool.get(i) - clock) * 1.35 * pep); gunT = .18; return crewFix(dt, pep) } } } }
   crewFix(dt, pep)
 }
-function crewFix(dt, pep) { if (has('fix') && (fixT -= dt) < 0) { fixT = 1.5 * pep; if (save.planks > 10 + Trade.heft()) { const p = me.repair(); if (p) { Trade.patch(p); SFX.hammer() } } } }
+function crewFix(dt, pep) { if (has('fix') && (fixT -= dt) < 0) { fixT = 1.5 * pep * Board.underFire(); if (save.planks > 10 + Trade.heft()) { const p = me.repair(); if (p) { Trade.patch(p); SFX.hammer() } } } }
 // Steer for the chart mark, round any island in the way
 function autoHelm(dt) {
   const t = wp, dx = t ? t.x - me.x : Math.sin(me.hold ?? me.h), dz = t ? t.z - me.z : Math.cos(me.hold ?? me.h); let want = Math.atan2(dx, dz); if (!t) me.hold = me.hold ?? me.h; else me.hold = null; const d = Math.hypot(dx, dz), I = t && islandAt(t.x, t.z, 4);
@@ -113,7 +113,7 @@ function worldAction() { // extra things E can do
   const ft = Fort.action(); if (ft) return ft; const isle = isleAction(); if (isle) return isle; const fun = window.Show && Show.action(); if (fun) return fun;
   const j = save.job, p = here(); if (j && j.t === 'cargo') { const I = islands[j.isl]; if (Math.hypot(I.x - p.x, I.z - p.z) < I.R + 38 && (pl.mode === 'land' || me.v < 4)) return { l: `Deliver the spice for ${j.pay} gold`, f: () => jobHit('cargo') } }
   if (j && j.t === 'supply') { const I = islands[j.isl]; if (Math.hypot(I.x - p.x, I.z - p.z) < I.R + 38 && (pl.mode === 'land' || me.v < 4)) { const d = Trade.deliver(j); if (d) return d } } { const tr = Trade.action(); if (tr) return tr }
-  if (pl.mode === 'helm' && me.v < 3.5 && save.gold - charge(me.full) >= 110) for (const S of foes) if (S.foe === 'trader' && !S.gone && !(S.angry > clock) && clock > (S.sold || 0) && Math.hypot(S.x - me.x, S.z - me.z) < 36) return { l: 'Trade: 30 planks and 3 bananas for 110 gold', f: () => { save.gold -= 110; Trade.add('planks', 30); save.food = Math.min(12, save.food + 3); S.sold = clock + 90; SFX.coin(); toast('Fair winds, says the trader') } }; return null
+  if (pl.mode === 'helm' && me.v < 3.5 && save.gold - charge(me.full) >= 110) for (const S of foes) if (S.foe === 'trader' && !S.gone && !(S.angry > clock) && clock > (S.sold || 0) && Math.hypot(S.x - me.x, S.z - me.z) < 36) return { l: 'Trade: 30 planks and 3 bananas for 110 gold', f: () => { save.gold -= 110; Trade.add('planks', 30, 3.5); save.food = Math.min(12, save.food + 3); S.sold = clock + 90; SFX.coin(); toast('Fair winds, says the trader') } }; return null
 }
 function stepWorld(dt) {
   Trade.step(dt);

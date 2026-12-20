@@ -189,7 +189,7 @@ class Ship {
   repair() { const A = W * L; for (let i = 0; i < N; i++) if (this.des.t[i] && !this.t[i]) { const y = i / A | 0, j = i % A, x = j % W, z = j / W | 0; if (!(this.solo && this.solo[i]) && ![[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].some(n => inB(x + n[0], y + n[1], z + n[2]) && this.t[ix(x + n[0], y + n[1], z + n[2])])) continue; this.t[i] = this.des.t[i]; this.dm[i] = 0; this.refresh(); const v = new V3(x + .5, y + .5, z + .5); v.k = this.t[i]; return v } return null }
   step(dt) {
     const hy = this.hy, wr = wind.rel(this.h), whole = hy.hull / Math.max(1, this.full.hull), flood = this.flood = !this.yard && (!hy.floats || whole < .58 || (this.air0 > 8 && this.air < this.air0 * .6));
-    const drv = hy.push * this.set * wr + hy.steam * (this.set > 0 ? 1 : 0), top = this.anchor ? 0 : (drv > 0 ? Math.min(19, 1.5 + 5.2 * Math.sqrt(drv / hy.front)) : 0) * (this.slow || 1) * (this === me ? (1 + .08 * up('sail')) * (Market.on('clean') ? 1.12 : 1) : 1);
+    const pw = hy.push * this.set * wr, st = this.set > 0 ? hy.steam : 0, drv = Math.max(pw, st - 32) + Math.min(32, st) + .35 * Math.min(pw, Math.max(0, st - 32)) /* sails and big engines get in each other's way */, top = this.anchor ? 0 : (drv > 0 ? Math.min(19, 1.5 + 5.2 * Math.sqrt(drv / hy.front)) : 0) * (this.slow || 1) * (this === me ? (1 + .08 * up('sail')) * (Market.on('clean') ? 1.12 : 1) : 1);
     this.v += (top - this.v) * dt * (this.anchor ? .9 : (top > this.v ? .3 : .22) * hy.pick); this.h += this.rud * hy.turn * (this === me ? 1 + .15 * up('turn') : 1) * (.3 + .7 * clamp(this.v / 7, 0, 1)) * dt * (this.anchor && this.v < 1 ? .25 : 1);
     this.x += Math.sin(this.h) * this.v * dt; this.z += Math.cos(this.h) * this.v * dt;
     // flooding: draft creeps toward what the hull can now support
@@ -344,7 +344,7 @@ function action() {
 }
 const inPort = () => me.v < 5 && (Math.hypot(me.x, me.z) < 108 || built('jetty') && nearIsle());
 let repT = 0;
-function doRepair(dt) { if (!(key.KeyR || pl.rep) || me.dead) { repT = 0; return } repT -= dt; if (repT > 0) return; repT = (pl.mode === 'helm' ? .7 : .22) / (1 + .35 * up('fix')); if (pl.mode === 'land' || pl.mode === 'leap' || pl.on) return; if (save.planks <= 0) { repT = 2; toast('Out of planks. Chop trees, grab barrels or dock.'); return } const p = me.repair(); if (p) { Trade.patch(p); SFX.hammer(); const w = me.toW(p); for (let i = 0; i < 4; i++)puff(w.x, w.y, w.z, rr(2), 2, rr(2), .16, .6, RGB[2], 9) } else { repT = 1.5; toast('Nothing to repair') } }
+function doRepair(dt) { if (!(key.KeyR || pl.rep) || me.dead) { repT = 0; return } repT -= dt; if (repT > 0) return; repT = (pl.mode === 'helm' ? .7 : .22) / (1 + .35 * up('fix')) * Board.underFire(); if (pl.mode === 'land' || pl.mode === 'leap' || pl.on) return; if (save.planks <= 0) { repT = 2; toast('Out of planks. Chop trees, grab barrels or dock.'); return } const p = me.repair(); if (p) { Trade.patch(p); SFX.hammer(); const w = me.toW(p); for (let i = 0; i < 4; i++)puff(w.x, w.y, w.z, rr(2), 2, rr(2), .16, .6, RGB[2], 9) } else { repT = 1.5; toast('Nothing to repair') } }
 
 /* ---------- aiming ---------- */
 const aim = { p: new V3(), n: 0, of: 0, side: [] }, ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.5, 4, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .9, depthTest: false })); ring.renderOrder = 9; scene.add(ring);
