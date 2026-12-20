@@ -19,7 +19,7 @@ window.Isles = (() => {
 
   /* ---------- your own deed ---------- */
   const move = id => { const s = save.isle, w = save.works; clearPlace(id); s.id = id; if (w && w.phase === 'sail') { w.x = HOME.x; w.z = HOME.z } if (SPAWN[0] !== 4) berthPort(true); raise(); store(); if (window.Casino) Casino.sync().catch(() => { }) };
-  const clearPlace = id => { drop(id); if (estates.guest && estates.guest.I.id === id) raise('guest', null); marks.filter(m => m.I.id === id).forEach(m => { scene.remove(m.m); marks.splice(marks.indexOf(m), 1); addMark() }) }; I_.clearPlace = clearPlace;
+  const clearPlace = id => { drop(id); if (estates['n' + id]) raise('n' + id, null, null); if (estates.guest && estates.guest.I.id === id) raise('guest', null); marks.filter(m => m.I.id === id).forEach(m => { scene.remove(m.m); marks.splice(marks.indexOf(m), 1); addMark() }) }; I_.clearPlace = clearPlace;
   const near = id => DEEDS.map(d => d[0]).filter(k => k !== id).sort((a, b) => Math.hypot(islands[a].x - islands[id].x, islands[a].z - islands[id].z) - Math.hypot(islands[b].x - islands[id].x, islands[b].z - islands[id].z));
   I_.sync = async () => {
     if (busy || !signed()) return; const s = save.isle; busy = true; try {
@@ -38,10 +38,11 @@ window.Isles = (() => {
   const d_ = (I, h) => Math.hypot(I.x - h.x, I.z - h.z);
   setInterval(() => { // at most one island goes up per tick, so there's no stutter
     if (!me || mode === 'title' || document.hidden) return; if (signed()) I_.sync(); const h = here(); let did = false;
-    for (const I of islands) { if (!I.id) continue; const o = I_.owner(I.id), k = 'o' + I.id; if (o && d_(I, h) < 700 && (o.got ?? 0) !== (o.rev || 0)) I_.load(I.id); const E = estates[k], d = Math.hypot(I.x - h.x, I.z - h.z), other = estates.guest && estates.guest.I === I || estates.me && estates.me.I === I, s = o && o.built.join() + '|' + o.flag; if (E && (!o || other || d > 900)) { drop(I.id); continue } if (o && (o.built.length || o.flag || o.deco.length) && !other && d < 640 && !did && (!E || E.sig !== s)) { did = true; raise(k, { id: I.id, b: o.built.filter(q => q !== 'casino' || true), name: o.name }, null); estates[k].sig = s; estates[k].deco = o.deco; for (const m of marks) if (m.I === I) { m.g = ground(m.x, m.z); m.m.position.y = m.g } }
+    for (const I of islands) { if (!I.id) continue; const o = I_.owner(I.id), k = 'o' + I.id; if (o && d_(I, h) < 700 && (o.got ?? 0) !== (o.rev || 0)) I_.load(I.id); const E = estates[k], d = Math.hypot(I.x - h.x, I.z - h.z), other = estates.guest && estates.guest.I === I || estates.me && estates.me.I === I, s = o && o.built.join() + '|' + o.flag; if (E && (!o || other || d > 900)) { drop(I.id); continue } if (o && (o.built.length || o.flag || o.deco.length) && !other && d < 640 && !did && (!E || E.sig !== s)) { did = true; if (estates['n' + I.id]) raise('n' + I.id, null, null); raise(k, { id: I.id, b: o.built.filter(q => q !== 'casino' || true), name: o.name }, null); estates[k].sig = s; estates[k].deco = o.deco; for (const m of marks) if (m.I === I) { m.g = ground(m.x, m.z); m.m.position.y = m.g } }
       else if (E && o && E.deco !== o.deco) { E.deco = o.deco; Decor.build(E) }
       // their casino opens its doors to you when you get close
       if (o && d < I.R + 130 && o.built.includes('casino') && !other && signed() && window.Casino && !tried.has(I.id)) { tried.add(I.id); setTimeout(() => tried.delete(I.id), 60000); Casino.at(o.name, I.id) } }
+    if (!did) Trade.raiseCamps(h);
     const q = islandAt(h.x, h.z, 55), o = mode === 'sea' && q && q.id ? I_.owner(q.id) : null; if (o !== hailed && (!o || !hailed || o.id !== hailed.id)) { hailed = o; if (o) toast(I_.welcome(o) ? `${Show.name(islands[o.id])}, home of ${o.name}.${o.worth ? ` Worth ${o.worth.toLocaleString()} gold.` : ''} You’re welcome here, and nobody can fight.` : `${islands[o.id].name}, home of ${o.name}. They’re not taking visitors.`) }
   }, 900); setInterval(() => { if (!document.hidden) I_.refresh() }, 90000);
   I_.mode = o => { const p = window.Live && Live.peers.get(o.tag); return p && p.isle && p.isle.id === o.id ? p.isle.g : o.guest }; I_.welcome = (o, p) => { const g = I_.mode(o); return g === 0 || g === 1 && (p ? !!o.crew && p.crewName === o.crew : o.mate) };
