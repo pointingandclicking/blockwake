@@ -92,13 +92,12 @@ window.Fleet = (() => {
   const MODES = ['everyone welcome', 'crew welcome', 'no visitors'], SAY = ['Everyone’s welcome. Your guns only fire at enemy ships, and nobody can fight at your island.', 'Your crew is welcome. Your guns fire at other captains flying the black flag.', 'No visitors. Your guns fire at any captain flying the black flag.'];
   F.guests = () => save.isle ? save.isle.guest || 0 : 0; F.welcome = () => { if (!save.isle) return; save.isle.guest = (F.guests() + 1) % 3; store(); F.isleUI(); toast(SAY[save.isle.guest]); Live.nudge() };
   F.isleUI = () => { const t = `Your island: ${MODES[F.guests()]}`; for (const k of ['hIsle', 'pIsle']) { $(k).hidden = k === 'hIsle' ? !(nearIsle() && mode === 'sea') : !save.isle; setT(k, t) } }; $('hIsle').onclick = $('pIsle').onclick = F.welcome;
-  const mates = (a, b) => a.mate && b.mate || !!a.crewName && a.crewName === b.crewName;
   const at_ = (id, x, z) => { const I = islands[id]; return I && Math.hypot(I.x - x, I.z - z) < I.R + 75 };
   // Nobody can hurt, or be hurt by, a captain who's a guest at an island, or fighting the kraken alongside others
-  F.safe = (p, x, z) => { if (Kraken.truce(x, z)) return true; if (save.isle && at_(save.isle.id, x, z) && (!F.guests() || F.guests() === 1 && p && p.mate)) return true; for (const q of Live.peers.values()) { if (!q.isle || !at_(q.isle.id, x, z)) continue; if (q.isle.g === 0 || q.isle.g === 1 && (p === q || (p ? mates(p, q) : q.mate))) return true } return false };
+  F.safe = (p, x, z) => { if (Kraken.truce(x, z)) return true; if (save.isle && at_(save.isle.id, x, z) && (!F.guests() || F.guests() === 1 && p && p.mate)) return true; if (window.Isles) for (const o of Isles.all.values()) if (Isles.owner(o.id) && at_(o.id, x, z) && (p && p.tag === o.tag ? Isles.mode(o) < 2 : Isles.welcome(o, p))) return true; return false };
   F.target = (x, z) => { const q = nearest({ x, z }, 125, p => act_(p) && Board.foeCap(p)); return q && q.p };
-  function isle(p, i) { const id = i && Number.isInteger(i.id) && islands[i.id] && i.id > 0 ? i.id : 0, b = id && Array.isArray(i.b) ? i.b.filter(k => BB[k]).slice(0, 14) : [], k = 'p' + p.tag, sig = id + b.join(); p.isle = id ? { id, g: fin(i.g, 0, 2) | 0 } : null; if (sig === p.isleSig) return; p.isleSig = sig; const taken = id && (save.isle && save.isle.id === id || Object.entries(estates).some(([n, E]) => n !== k && E.I.id === id)); if (estates[k] || id && b.length && !taken) raise(k, id && b.length && !taken ? { id, b, name: p.name } : null, null); for (const m of marks) if (id && m.I.id === id) { m.g = ground(m.x, m.z); m.m.position.y = m.g } }
-  F.left = p => { if (estates['p' + p.tag]) raise('p' + p.tag, null, null) };
-  let hailed = null; function visits() { F.isleUI(); let q = null; for (const p of Live.peers.values()) if (p.isle && at_(p.isle.id, here().x, here().z)) q = p; if (q !== hailed) { hailed = q; if (q) toast(q.isle.g === 0 || q.isle.g === 1 && q.mate ? `${q.name}’s island. You’re welcome here, and nobody can fight.` : `${q.name}’s island. No visitors, and the guns are watching.`) } }
+  function isle(p, i) { const id = i && Number.isInteger(i.id) && islands[i.id] && i.id > 0 ? i.id : 0, sig = id; p.isle = id ? { id, g: fin(i.g, 0, 2) | 0 } : null; p.isleSig = sig; if (id && window.Isles) Isles.hint({ isle: id, tag: p.tag, name: p.name, crew: p.crewName, built: i.b, guest: i.g, mate: p.mate }) }
+  F.left = () => { };
+  const visits = () => F.isleUI();
   return F
 })();

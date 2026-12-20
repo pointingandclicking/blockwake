@@ -49,6 +49,7 @@ Email sign-in is off by default, because Supabase's built-in sender only deliver
 | `casino.js` | Visiting and running casinos, betting |
 | `live.js` | Other captains' ships and people, waving, and chat |
 | `fleet.js` | One set of enemies for nearby captains: who runs each one, hits, handovers, islands and guests |
+| `isles.js` | Who owns which island, settlements in the world, island details on the chart |
 | `net.js` | Sign-in, cloud saves, crews, invites, leaderboards |
 | `supabase/migrations` | Tables, access rules and the functions the game may call |
 
@@ -56,13 +57,13 @@ Email sign-in is off by default, because Supabase's built-in sender only deliver
 - **Score fairness.** The game runs in the player's browser, so a determined cheater can report false numbers. The database limits how fast a score can climb (250 gold and 2 ships a minute) and never trusts a total outright. That stops silly scores, not patient cheating.
 - **Names are public.** Captain and crew names appear on the leaderboards. There is no bad-word filter yet, so rename or delete offenders in the Supabase table editor.
 - **The online list is public.** It shows captain names, crews and a rough activity for anyone signed in and playing in the last two and a half minutes. Players can hide themselves under Crews and ranks.
-- **Live ships** travel over Supabase Realtime. Each captain has a private topic that only they can send on, set by the policies in `0005_live.sql`. Ships are only sent when they stray from where others expect them, to save messages. Nobody can damage another captain's ship.
+- **Live ships** travel over Supabase Realtime. Each captain has a private topic that only they can send on, set by the policies in `0005_live.sql`. Ships are only sent when they stray from where others expect them, to save messages.
 - **Chat goes through the database**, which filters words, blocks links, limits speed and then broadcasts. Messages are deleted after about 7 days. Three different captains reporting someone within a day mutes them for an hour. Read the `reports` table in Supabase. To mute someone yourself: `update public.captains set muted_until = now() + interval '7 days' where name = 'Name';`
 - **Public names are filtered** against the `blocked_words` table. Add a word with `insert into public.blocked_words values ('word');` in the SQL Editor.
 - **Casinos use game gold only.** Every roll and card for visitors happens in the database; owners at their own tables play with worthless house chips dealt in the browser. For visitors, bets are capped by what the vault can pay, and each player can buy at most 3,000 chips a day. Gold won, banked or looted this way never counts on the leaderboards. Purse gold itself still lives in the player's browser, so those daily caps are what limit forged gold. Don't add real-money purchases or cash-outs: that would make it real gambling, with the licensing that brings.
 - **Player battles.** The black flag goes up by itself once a signed-in captain has sunk three ships, and B lowers it for good ("sail in peace"). Only captains who both fly it can hurt each other, never within 170 m of Harbour Rest, at an island that welcomes them, or while fighting the kraken together. The attacker's game reports a hit and the victim's game checks it before taking damage.
 - **Shared enemies.** Ships, sharks, whales, the megalodon and the kraken are shared by captains within about 700 m. Each one is run by one captain's game and copied by the others, and passes to whoever it is dealing with. Hits on a copy are sent to the owner, who checks distance and rate. Treasure marks, floating crates and jobs are still your own.
-- **Islands** belong to each captain separately, so two captains can own the same one and each sees their own buildings there.
+- **Islands** are registered in the `isles` table: one captain per island, twelve in all. Buying goes through `isle_claim`, and someone whose island turns out to be taken is moved to the nearest free one with their buildings. An island whose owner hasn't played for 60 days can be claimed. Captains who aren't signed in only have an island in their own game.
 
 ## Licences
 `vendor/` holds three.js r128 and supabase-js 2.119.2, both MIT. Their licences are alongside.

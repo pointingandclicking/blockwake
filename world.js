@@ -75,7 +75,7 @@ function brains() {
 /* ---------- crew ---------- */
 const CREW = [{ k: 'gun', n: 'Gunner', fee: 260, coat: 5, d: 'Fires your guns at enemies in range, while you steer or aim. G tells them to hold fire.' }, { k: 'fix', n: 'Shipwright', fee: 200, coat: 8, d: 'Patches holes with your planks. Always leaves you the last 10.' }, { k: 'helm', n: 'Helmsman', fee: 220, coat: 7, d: 'Takes the wheel when you leave it and sails to the mark you set on the chart.' }, { k: 'look', n: 'Lookout', fee: 150, coat: 9, d: 'Calls out ships early and puts floating loot on your compass.' }], WAGE = 12;
 const hands = {}, has = k => save.crew.includes(k) && !save.unpaid; let holdFire = false, wp = null, gunT = 0, fixT = 0;
-function deckCells() { const out = []; for (let z = 0; z < L; z++) for (let x = 0; x < W; x++) for (let y = H - 3; y > 1; y--) { const k = me.t[ix(x, y - 1, z)]; if (k) { if (B[k].full && !me.t[ix(x, y, z)] && !me.t[ix(x, y + 1, z)] && y < 11) out.push([x + .5, y, z + .5]); break } } return out }
+function deckCells() { const out = []; for (let z = 0; z < L; z++) for (let x = 0; x < W; x++) for (let y = H - 3; y > 1; y--) { const k = me.t[ix(x, y - 1, z)]; if (k) { if (B[k].full && !me.t[ix(x, y, z)] && !me.t[ix(x, y + 1, z)] && y < 14) out.push([x + .5, y, z + .5]); break } } return out }
 function stepCrew(dt) {
   for (const c of CREW) { const on = save.crew.includes(c.k), h = hands[c.k]; if (!on) { if (h) { me.g.remove(h.m); delete hands[c.k] } continue } if (!h) { const m = figure(0, RGB[c.coat]); me.g.add(m); hands[c.k] = { m, p: null, to: null, t: 0 } } }
   let cells = null; for (const k in hands) {

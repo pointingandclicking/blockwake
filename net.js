@@ -26,7 +26,7 @@ const Net = (() => {
     if (cloud) { if (mine && (cloud.ts || 0) <= bootTs + 1500) synced = true; else if (mine || save.uid || fresh()) return adopt(cloud); else { pendingCloud = cloud; tabN = 'me'; return open() } } else { if (save.uid && !mine) return adopt(null); synced = true }
     await after()
   }
-  async function after() { if (synced) { store(); await push(true) } crew = await rpc('my_crew'); beat()?.then(who); if (window.Casino) Casino.login().catch(() => { }); if (invite) { tabN = 'crew'; open() } draw() }
+  async function after() { if (synced) { store(); await push(true) } crew = await rpc('my_crew'); beat()?.then(who); if (window.Isles) Isles.login().catch(() => { }).then(() => window.Casino && Casino.login()).catch(() => { }); else if (window.Casino) Casino.login().catch(() => { }); if (invite) { tabN = 'crew'; open() } draw() }
   const act = f => async e => { const b = e && e.currentTarget; if (b) b.disabled = true; say(''); try { await f() } catch (x) { say(x.message || 'That didn’t work. Try again.') } if (b) b.disabled = false; draw() };
   const say = t => setT('netMsg', t);
 
@@ -77,5 +77,5 @@ const Net = (() => {
   }
   // A live channel. on = { event: handler }. Private, so the database decides who may listen and send
   const chan = (topic, on_, st) => { const c = sb.channel(topic, { config: { private: true, broadcast: { self: false, ack: false } } }); for (const k in on_) c.on('broadcast', { event: k }, m => { try { on_[k](m.payload) } catch (e) { } }); c.subscribe(s => { c.state_ = s; if (st) st(s) }); return c }, drop = c => { try { sb.removeChannel(c) } catch (e) { } };
-  return { open, push, on, auth: async () => { if (sb.realtime) await sb.realtime.setAuth() }, chan, drop, doing, shown: shownNow, call: (fn, args) => { if (!sb || !user) throw new Error('Sign in first'); return rpc(fn, args) }, signed: () => !!(on && user && captain && synced), name: () => captain ? captain.name : 'Captain', skip: n => { if (lastGold !== null) lastGold += n } }
+  return { open, push, on, auth: async () => { if (sb.realtime) await sb.realtime.setAuth() }, chan, drop, doing, shown: shownNow, call: (fn, args) => { if (!sb || !user) throw new Error('Sign in first'); return rpc(fn, args) }, ask: (fn, args) => { if (!sb) throw new Error('Offline'); return rpc(fn, args || {}) }, signed: () => !!(on && user && captain && synced), name: () => captain ? captain.name : 'Captain', skip: n => { if (lastGold !== null) lastGold += n } }
 })();

@@ -8,7 +8,7 @@ await db.exec(`create role anon; create role authenticated; create schema auth; 
 await db.exec(`create schema realtime; create table realtime.messages (id uuid default gen_random_uuid(), n bigserial, topic text, extension text, payload jsonb, event text, private boolean); alter table realtime.messages enable row level security;
   create function realtime.topic() returns text language sql stable as $$ select nullif(current_setting('realtime.topic', true), '') $$; create function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void language sql as $$ insert into realtime.messages (payload, event, topic, private, extension) values (payload, event, topic, private, 'broadcast') $$;
   grant usage on schema realtime to anon, authenticated; grant select, insert on realtime.messages to authenticated; grant usage on all sequences in schema realtime to authenticated;`);
-for (const f of ['0001_blockwake', '0002_casinos', '0003_blackjack', '0004_online', '0005_live']) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'));
+for (const f of ['0001_blockwake', '0002_casinos', '0003_blackjack', '0004_online', '0005_live', '0006_isles']) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'));
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 async function as(n, sql, args = []) { await db.exec(`select set_config('test.uid', '${n ? id(n) : ''}', false); set role ${n ? 'authenticated' : 'anon'}`); try { return (await db.query(sql, args)).rows } finally { await db.exec('reset role') } }
 const call = async (n, fn, ...a) => Object.values((await as(n, `select public.${fn}(${a.map((_, i) => '$' + (i + 1))})`, a))[0])[0];
@@ -87,3 +87,13 @@ test('chat: cleaned, limited, crew only to the crew', async () => {
   await call(16, 'leave_crew'); const k2 = (await call(13, 'sail', 'sea', true, 0, 0, null)).crew; assert.notEqual(k2, k); assert.equal(await topic(16, k2), false); await wait(); await assert.rejects(call(16, 'say', 'hi', true), /Join a crew/);
   const bad = (await call(1, 'chat_recent')).find(x => x.body === 'msg 1').id; await assert.rejects(call(1, 'report_chat', bad), /own message/); for (const n of [2, 2, 13]) await call(n, 'report_chat', bad); await call(1, 'say', 'still here', false); await wait(); await call(16, 'report_chat', bad); await assert.rejects(call(1, 'say', 'muted?', false), /can't chat for another/);
   for (const t of ['chat', 'reports']) await assert.rejects(as(1, `select * from ${t}`), /permission denied/); await assert.rejects(as(1, "select bw_clean('x')"), /permission denied/) });
+
+test('islands: one captain each, and the second claimant moves to the next free one', async () => {
+  const C = (n, i, b = [], g = 0, e = null) => call(n, 'isle_claim', i, b, g, e); assert.deepEqual(await C(1, 10, ['jetty', 'tower']), { isle: 10, by: null });
+  await assert.rejects(C(2, 10), /already owns/); const r = await C(2, 10, ['jetty'], 1, [10, 12, 3]); assert.equal(r.isle, 12); assert.ok(r.by);
+  assert.equal((await C(2, 10, ['jetty', 'roads'], 2)).isle, 12); // an old save can't jump the queue or move the settlement
+  await assert.rejects(C(1, 13), /No such/); await assert.rejects(C(1, 10, ['<b>']), /Bad/); await assert.rejects(as(0, "select isle_claim(4, '{}', 0)"), /permission/); await assert.rejects(as(1, 'select * from isles'), /permission denied/);
+  let l = await call(0, 'isles'); assert.equal(l.length, 2); assert.deepEqual(l[1].built, ['jetty', 'roads']); assert.equal(l[1].guest, 2); assert.ok(!JSON.stringify(l).includes(id(1))); assert.equal((await call(1, 'isles'))[0].mine, true);
+  assert.ok((await db.query("select 1 from realtime.messages where event = 'isle' and topic = 'sea'")).rows.length >= 2);
+  await db.exec("update public.isles set seen_at = now() - interval '61 days' where isle = 10"); assert.equal((await C(4, 10)).isle, 10); const back = await C(1, 10, ['jetty', 'tower'], 0, [4, 9]); assert.equal(back.isle, 4); assert.match(back.by, /\w/) });
+test('taller ships fit', async () => { const r = await call(1, 'sail', 'sea', true, 0, 0, 'BW1.' + 'A'.repeat(41000)); assert.ok(r.v); await assert.rejects(call(1, 'sail', 'sea', true, 0, 0, 'BW1.' + 'A'.repeat(45000)), /Bad ship/) });

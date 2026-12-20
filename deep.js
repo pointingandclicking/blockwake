@@ -12,7 +12,7 @@ function ladder(S) {
     if (!best) continue; S.lad.push(best); const X = best.x + s * .07, y0 = Math.min(lo - .4, best.top - 2); for (const q of [-.3, .3]) box(b, X - .035, y0, best.z + q - .035, X + .035, best.top + .25, best.z + q + .035, 16, ROPE_); for (let y = y0 + .15; y < best.top + .1; y += .45) box(b, X - .05, y, best.z - .36, X + .05, y + .08, best.z + .36, 16, [.5, .32, .18]); for (const q of [-.3, .3]) box(b, Math.min(X, X - s * .6), best.top + .02, best.z + q - .04, Math.max(X, X - s * .6), best.top + .1, best.z + q + .04, 16, ROPE_) }
   if (S.lad.length) { S.ladG = new THREE.Mesh(geo(b), M.solid); S.ladG.position.set(-W / 2, 0, -L / 2); S.g.add(S.ladG) }
 }
-function cellsOf(S) { if (S.cellH === S.hy) return S.cellC; S.cellH = S.hy; const out = []; for (let z = 0; z < L; z++) for (let x = 0; x < W; x++) for (let y = H - 3; y > 1; y--) { const k = S.t[ix(x, y - 1, z)]; if (k) { if (B[k].full && !S.t[ix(x, y, z)] && !S.t[ix(x, y + 1, z)] && y < 13 && y > S.draft - 1) out.push(new V3(x + .5, y + .02, z + .5)); break } } return S.cellC = out }
+function cellsOf(S) { if (S.cellH === S.hy) return S.cellC; S.cellH = S.hy; const out = []; for (let z = 0; z < L; z++) for (let x = 0; x < W; x++) for (let y = H - 3; y > 1; y--) { const k = S.t[ix(x, y - 1, z)]; if (k) { if (B[k].full && !S.t[ix(x, y, z)] && !S.t[ix(x, y + 1, z)] && y < 16 && y > S.draft - 1) out.push(new V3(x + .5, y + .02, z + .5)); break } } return S.cellC = out }
 const nearCell = (S, l, max = 99) => { let b = null, bd = max; for (const c of cellsOf(S)) { const d = Math.hypot(c.x - l.x, (c.y - l.y) * .6, c.z - l.z); if (d < bd) { bd = d; b = c } } return b && { c: b, d: bd } };
 
 /* ---------- getting from one place to another: climbing and swinging ---------- */

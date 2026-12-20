@@ -1,7 +1,7 @@
 'use strict';
 /* Blockwake island: plans, the works crew that builds them, strongbox runs, thieves and wrecks */
 Object.assign(save, { works: null, box: null, wreck: null });
-const DEEDS = [[10, 2200], [9, 2500], [4, 3200]];
+const DEEDS = [[10, 2200], [9, 2500], [7, 2500], [3, 2600], [11, 2800], [1, 3000], [4, 3200], [6, 3200], [12, 3200], [5, 3400], [2, 3600], [8, 3800]];
 // c: gold, m: minutes of work, need: what must stand first, inc: gold a minute while you sail
 const BUILD = [
   { k: 'jetty', n: 'Jetty', c: 600, m: 3, d: 'Dock, repair and shop at your own island.' },

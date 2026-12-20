@@ -1,6 +1,7 @@
 'use strict';
 /* Blockwake core: block types, textures, ship meshing, flotation, starter ships, ship codes */
-const W = 13, H = 20, L = 33, N = W * H * L, CX = 6;
+const W = 13, H = 24, L = 33, OLD_N = 13 * 20 * 33, // ships were 20 high once; layers are stored bottom up, so old codes just stop early
+  N = W * H * L, CX = 6;
 const ix = (x, y, z) => x + W * (z + L * y);
 const inB = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < L;
 // rot 0..3 faces +z, +x, -z, -x. The bow is +z, starboard is -x.
@@ -290,7 +291,7 @@ function encode(d) {
 function decode(s) {
   try {
     s = String(s).trim(); if (!s.startsWith('BW1.')) return null; const a = atob(s.slice(4).replace(/-/g, '+').replace(/_/g, '/')), d = blank(); let i = 0, p = 0;
-    while (p < a.length) { const n = a.charCodeAt(p++), t = a.charCodeAt(p++); let q = 0; if (t) q = a.charCodeAt(p++); if (!n || t >= B.length || i + n > N) return null; if (t) for (let k = 0; k < n; k++) { d.t[i + k] = t; d.r[i + k] = q >> 4 & 3; d.c[i + k] = Math.min(13, q & 15) } i += n } return i === N ? d : null
+    while (p < a.length) { const n = a.charCodeAt(p++), t = a.charCodeAt(p++); let q = 0; if (t) q = a.charCodeAt(p++); if (!n || t >= B.length || i + n > N) return null; if (t) for (let k = 0; k < n; k++) { d.t[i + k] = t; d.r[i + k] = q >> 4 & 3; d.c[i + k] = Math.min(13, q & 15) } i += n } return i === N || i === OLD_N ? d : null
   } catch (e) { return null }
 }
 if (typeof module !== 'undefined') module.exports = { hydro, SHOP, PRESETS, FOES, encode, decode, B, T, N, W, H, L, ix };
