@@ -327,7 +327,7 @@ function walk(dt) {
     if (Deep.swim(dt, f, s, n, jump)) { const R = Math.hypot(pl.p.x, pl.p.z); if (R > WORLD) { pl.p.x *= WORLD / R; pl.p.z *= WORLD / R } return }
     const p = pl.p, g0 = ground(p.x, p.z), wet = waveH(p.x, p.z), swim = p.y < wet - .9 && g0 < -.9; if (swim) { dx *= .85; dz *= .85 }
     const ok = (x, z) => { const g = ground(x, z); return g <= p.y + (swim ? 1.6 : 1.15) }; if (ok(p.x + dx, p.z)) p.x += dx; if (ok(p.x, p.z + dz)) p.z += dz; const g = ground(p.x, p.z);
-    if (g > wet - 1.25 || p.y > wet) { pl.vy -= 22 * dt; p.y += pl.vy * dt; if (p.y <= g) { p.y = p.y < g - .2 ? Math.min(g, p.y + dt * 11 + .0 - pl.vy * dt) : g; pl.vy = 0; pl.gnd = true } else pl.gnd = p.y < g + .06; if (jump && pl.gnd) { pl.vy = 8; p.y += .07; pl.gnd = false } }
+    { pl.vy -= 22 * dt; p.y += pl.vy * dt; if (p.y <= g) { p.y = p.y < g - .2 ? Math.min(g, p.y + dt * 11 + .0 - pl.vy * dt) : g; pl.vy = 0; pl.gnd = true } else pl.gnd = p.y < g + .06; if (jump && pl.gnd) { pl.vy = 8; p.y += .07; pl.gnd = false } }
     if (g <= wet - 1.25 && p.y <= wet - 1) { p.y = lerp(p.y, wet - 1.15, Math.min(1, dt * 5)); pl.vy = 0; if (n > .1 && Math.random() < dt * 5) splash(p.x, p.z, 2, .3) }
     const R = Math.hypot(p.x, p.z); if (R > WORLD) { p.x *= WORLD / R; p.z *= WORLD / R }
   }
