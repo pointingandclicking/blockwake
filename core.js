@@ -292,7 +292,8 @@ const SHOP = [
   { n: 'Catamaran', price: 2600, d: 'Four sealed sections, so one leak won’t sink you.', f: catamaran },
   { n: 'Galleon', price: 4200, d: 'Two gun decks, seven guns a side.', f: () => makeShip({ len: 31, half: 5, deck: 6, hullC: 1, trimC: 7, wallC: 10, castle: 8, masts: [[12, 5, 3, 10, 4], [21, 4, 3, 9, 3]], guns: [11, 16, 20], low: [8, 12, 16, 20], figC: 3, stripe: 10, crates: 4 }) },
   { n: 'Ironclad', price: 7500, d: 'Iron sides and steam power. Ignores the wind.', f: () => { const d = makeShip({ len: 23, half: 4, deck: 4, hullC: 13, trimC: 4, wallC: 13, deckC: 13, iron: 1, guns: [5, 9, 13], masts: [], figC: 5, crates: 2 }); for (const x of [-1, 1]) put(d, CX + x, 1, 9, T.engine, 0), put(d, CX + x, 1, 12, T.engine, 0); return d } },
-  { n: 'Leviathan', price: 14000, d: 'Long guns, iron belt, engines and gold trim.', f: leviathan }];
+  { n: 'Leviathan', price: 14000, d: 'Long guns, iron belt, engines and gold trim.', f: leviathan },
+  { n: 'Merchantman', price: 6500, d: 'A deep-bellied trader with twenty cargo crates, but only two guns a side. Other captains can see when she’s loaded.', f: () => makeShip({ len: 31, half: 5, deck: 4, hullC: 3, trimC: 5, wallC: 0, deckC: 0, sailC: 0, castle: 7, masts: [[9, 5, 3, 11, 4], [20, 5, 3, 11, 4]], guns: [13, 19], figC: 5, crates: 20 }) }];
 // Give every nth gun aboard a different kind
 const regun = (d, k, n, o = 0) => { let q = o; for (let i = 0; i < N; i++) if (d.t[i] === T.cannon || d.t[i] === T.long) if ((q++ >> 1) % n === 0) d.t[i] = k };
 // Georgian men-of-war: black sides, a yellow band along every gun deck with black ports, coppered below the water, white sails and a gilded stern

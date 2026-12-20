@@ -336,7 +336,7 @@ function leaveHelm() { pl.mode = 'deck'; pl.on = null; pl.p.copy(deckSpot(me)); 
 function takeHelm() { pl.mode = 'helm'; pl.yaw = me.h; pl.pitch = -.22; me.anchor = false }
 // What E does right now
 function action() {
-  if (me.dead || pl.mode === 'leap') return null; if (pl.mode === 'room') return Room.action(); const talk = townTalk(); if (talk) return talk; const hall = Hall.action(); if (hall) return hall;
+  if (me.dead || pl.mode === 'leap') return null; if (pl.mode === 'room') return Room.action(); const talk = townTalk(); if (talk) return talk; const hall = Hall.action(); if (hall) return hall; const op = Outposts.action(); if (op) return op;
   if (pl.on) return Board.action() || Deep.tail(); const sea_ = Deep.action(); if (sea_) return sea_; const extra = worldAction(); if (extra) return extra;
   if (pl.mode === 'helm') { if (inPort()) return { l: loot.length ? `Dock: repair, upgrade, sell ${loot.length} loot` : (boxVal() && Math.hypot(me.x, me.z) < 108 ? 'Dock and bank your strongbox' : 'Dock: repair and upgrade'), f: dock }; return { l: 'Leave the helm', f: () => { setScope(false); me.hold = me.h; leaveHelm(); if (me.anchor || me.set === 0) return; toast(has('helm') ? (wp ? 'Helmsman: aye, making for the mark' : 'Helmsman: holding this course') : 'Wheel lashed. She’ll hold this course and speed. X drops the anchor.') } } }
   if (pl.mode === 'gun') return { l: 'Step back from the gun', f: () => { pl.mode = 'deck' } };
@@ -400,7 +400,7 @@ function camera(dt) {
 let ni = 0, last = 0, barrelT = 12, slowN = 0;
 function step(dt) {
   clock += dt; seaT += dt; calm = mode === 'yard' ? lerp(calm, .3, dt * 3) : lerp(calm, mode === 'sea' ? seaState() : 1, dt * .5); wind.a += Math.sin(clock * .02) * dt * .012;
-  Sound.step(dt); if (mode === 'sea') Crew.step(dt);
+  Sound.step(dt); if (mode === 'sea') { Crew.step(dt); Outposts.step(dt) } Outposts.sloop(dt);
   if (mode === 'sea' && pl.mode === 'room') { if (!modal) Room.walk(dt); stepIsle(dt); stepWorks(dt); pl.use = false; if (window.Live) Live.step(dt); return stepParts(dt) }
   stepTown(dt); stepFlags(dt); Flags.step(); Decor.step(dt); if (window.Show) Show.step(dt); if (window.Live && mode !== 'title') { Live.step(dt); Live.sky(dt) }
   if (mode === 'sea' || mode === 'lost') {

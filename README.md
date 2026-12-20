@@ -56,6 +56,7 @@ Email sign-in is off by default, because Supabase's built-in sender only deliver
 | `crew.js` | Carpenter, crew and boarders shown on other captains' ships, helping fight boarders, hacking through decks |
 | `sound.js` | Volume settings, weather, creaks, gulls and footsteps |
 | `ledger.js` | Your money screen, and the ticker of captains' offers |
+| `outposts.js` | Two trading posts out at sea, and the sloop that delivers goods you bought |
 | `bank.js` | The walk-in bank: vault, loans, savings, and selling buildings and islands |
 | `trade.js` | Planks, iron, canvas and fire shot: prices, paid production at island works, refits, camps and the captains' market |
 | `mates.js` | Hired fighters, and the jointed pirate figures |

@@ -15,9 +15,12 @@ const Navy = (() => {
   const rich = () => { const g = purse(); return g > 20000 ? 62 : g > 10000 ? 42 : g > 5000 ? 22 : 0 };
   let hot = 0; K.add = n => { if (n > 0) hot = 180; if (save.pardon > 0 && n > 0) save.pardon = 0; save.heat = clamp(save.heat + n, 0, 100) };
   K.sank = S => K.add(S.foe === 'trader' ? 22 : navy(S) ? 4 : S.foe === 'dread' ? -8 : S.foe === 'raider' || S.foe === 'marauder' ? -1.5 : S.foe === 'warlord' ? -6 : 0);
+  // Overdue at the bank: the navy hunts you, and every few minutes it gets worse, until they catch you or you pay
+  let debtT = 0; K.debt = () => debtT; K.clearDebt = () => { if (debtT) { debtT = 0; save.heat = Math.min(save.heat, 40); toast('Your debts are paid. The navy has stood down.') } };
+  const debt = dt => { if (typeof Bank === 'undefined' || !Bank.late() || Math.hypot(here().x, here().z) < HAVEN) return; debtT += dt; save.pardon = 0; const want = clamp(62 + Math.floor(debtT / 180) * 14, 62, 100); if (save.heat < want) save.heat = want };
   K.fee = () => FEE[K.stars()]; K.pay = () => { save.heat = 0; save.pardon = 600; next = Math.max(next, 120); warn = 0; toast('Paid. The navy will leave you alone for 10 minutes at sea, unless you go robbing again.') };
   // The navy sank you: they take a share of your purse. Beat a fleet to get it back
-  K.caught = () => { const near = foes.some(S => navy(S) && !S.gone && Math.hypot(S.x - me.x, S.z - me.z) < 240); let n = 0; if (near && save.insured) { save.heat = 0; save.pardon = 240; store() } else if (near) { n = Math.floor(Math.min(3000, Math.max(0, purse()) * .15)); save.gold -= n; save.seized += n; save.heat = 0; save.pardon = 240; store() } size = 0; warn = 0; next = 240; return n };
+  K.caught = () => { const debt_ = typeof Bank !== 'undefined' ? Bank.seize() : 0; if (debt_) { debtT = 0; toast(`The navy took ${debt_.toLocaleString()} gold to settle your bank loans.`) } const near = foes.some(S => navy(S) && !S.gone && Math.hypot(S.x - me.x, S.z - me.z) < 240); let n = 0; if (near && save.insured) { save.heat = 0; save.pardon = 240; store() } else if (near) { n = Math.floor(Math.min(3000, Math.max(0, purse()) * .15)); save.gold -= n; save.seized += n; save.heat = 0; save.pardon = 240; store() } size = 0; warn = 0; next = 240; return n };
   // The big fleets hit hard whatever you've built: a ship of the line or a first-rate in the fight means heavier shot, steadier aim and no easy patching up
   let wt = -9, ww = 0, hitT = -99; const weight = () => { if (clock - wt > 1 || clock < wt) { wt = clock; const l = about(); ww = l.some(S => S.foe === 'flagship') ? 2 : l.some(S => S.foe === 'liner') ? 1 : 0 } return ww };
   K.bite = S => S && S.foe && navy(S) ? [1, 1.5, 2][weight()] * (weight() ? 1 + .32 * up('hull') : 1) : 1;
@@ -30,7 +33,7 @@ const Navy = (() => {
   const recall = why => { for (const S of [...foes]) if (navy(S) && !S.gh && !S.gone) { if (Harp.S === S) Harp.cut(); S.gone = true; S.g.visible = false } size = 0; next = 120 + Math.random() * 60; toast(why) };
   K.busy = () => warn > 0 || size > 0; K.clear = () => { if (size) next = Math.max(next, 120); size = 0; warn = 0 };
   K.step = dt => {
-    if (mode !== 'sea') return; const n = K.stars(), p = here(), fl = rich(), home = Math.hypot(p.x, p.z) < HAVEN; if (save.pardon > 0) save.pardon = Math.max(0, save.pardon - dt); else if (save.heat < fl) save.heat = Math.min(fl, save.heat + dt / 5); hot = Math.max(0, hot - dt); if (save.heat > fl && !size && !hot) save.heat = Math.max(fl, save.heat - dt / 22);
+    if (mode !== 'sea') return; debt(dt); const n = K.stars(), p = here(), fl = rich(), home = Math.hypot(p.x, p.z) < HAVEN; if (save.pardon > 0) save.pardon = Math.max(0, save.pardon - dt); else if (save.heat < fl) save.heat = Math.min(fl, save.heat + dt / 5); hot = Math.max(0, hot - dt); if (save.heat > fl && !size && !hot) save.heat = Math.max(fl, save.heat - dt / 22);
     if (n > shown && save.sunk >= SEA_LEGS) toast(`Wanted: ${n} of 5. ${save.heat <= fl ? 'The navy has heard how much gold you carry.' : 'The navy has heard what you did.'}`); shown = n;
     const mine = about().filter(S => !S.gh);
     if (size) {
