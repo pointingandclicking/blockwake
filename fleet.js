@@ -5,10 +5,10 @@
    Ownership moves to whoever the enemy is dealing with, so it always fights on the screen of the captain it's fighting. */
 window.Fleet = (() => {
   const F = {}, G = new Map(), KS = ['trader', 'raider', 'marauder', 'dread', 'hunter', 'iron'], sid = Math.random().toString(36).slice(2, 7), tomb = new Map(), now = () => performance.now() / 1000, r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000, fin = (v, lo, hi, d = 0) => Number.isFinite(v) ? clamp(v, lo, hi) : d;
-  const START = foes.map((S, i) => { S.slot = i; return S.foe }), lost = {}; let seq = 0, queue = [], shotQ = [], tickT = 0, was = false, lastK = -1, kAt = 0, isleSig = '', isleAt = 0, nPeers = 0;
+  const START = foes.map((S, i) => { S.slot = i; return S.foe }), lost = {}; let seq = 0, queue = [], shotQ = [], tickT = 0, was = false, lastK = -1, kAt = 0, isleSig = '', isleAt = 0, nPeers = 0, flagSig = null, flagAt = 0;
   const peers = () => [...Live.peers.values()].filter(p => p.S && p.t && p.has && p.X != null && performance.now() - p.at < 14000), act_ = p => p.t.m !== 3 && p.t.m !== 4, awake = () => mode === 'sea' && !modal && pl.mode !== 'room' && !me.dead && !document.hidden, dist = (p, o) => Math.hypot(p.X - o.x, p.Z - o.z), nid = () => sid + (seq++).toString(36), tell = (e, d) => Live.tell(e, d);
   const nearest = (o, max, ok = act_) => { let b = null, bd = max; for (const p of peers()) { const d = dist(p, o); if (d < bd && ok(p)) { b = p; bd = d } } return b && { p: b, d: bd } };
-  F.peers = peers; F.seen = (x, z) => peers().some(p => Math.hypot(p.X - x, p.Z - z) < 230); F.alone = () => !peers().length;
+  F.peers = peers; F.seen = (x, z, r = 230) => peers().some(p => Math.hypot(p.X - x, p.Z - z) < r); F.alone = () => !peers().length;
 
   /* ---------- reports ---------- */
   // Which blocks are missing, as gaps between them in base 36
@@ -19,7 +19,7 @@ window.Fleet = (() => {
   // What to add to the next report about your own ship, or null when nobody needs telling anything new
   F.pack = () => {
     const ps = peers(); if (!ps.length) { nPeers = 0; return null } const t = now(), out = {}; let any = false; if (ps.length > nPeers) { isleSig = ''; lastK = -1 } nPeers = ps.length;
-    const sig = save.isle ? save.isle.id + ':' + save.isle.b.join() + ':' + (save.isle.guest || 0) : '-'; if (sig !== isleSig || t - isleAt > 25) { isleSig = sig; isleAt = t; out.i = save.isle ? { id: save.isle.id, b: save.isle.b, g: save.isle.guest || 0 } : 0; any = true }
+    const sig = save.isle ? save.isle.id + ':' + save.isle.b.join() + ':' + (save.isle.guest || 0) + ':' + Decor.sig() : '-', fl_ = Flags.ok(save.flag); if (fl_ !== flagSig || t - flagAt > 25 || isleSig === '') { flagSig = fl_; flagAt = t; out.f = fl_; any = true } if (sig !== isleSig || t - isleAt > 25) { isleSig = sig; isleAt = t; out.i = save.isle ? { id: save.isle.id, b: save.isle.b, g: save.isle.guest || 0, d: save.isle.deco || [] } : 0; any = true }
     if (awake()) {
       const e = []; for (const S of foes) { if (S.gone || S.gh || S.dead) continue; const d = Math.min(...ps.map(p => dist(p, S))); if (d > 640) continue; const n = S.sn; if (due(S, t, d < 150 ? 1.8 : 5) || S.sHy !== S.hy || n.f !== flags(S) || n.a !== S.alive || Math.abs(n.d - S.draft) > .4 || Math.abs(n.s - S.set) > .2) { e.push(row(S, !n || t - (S.ft || 0) > 6)); if (e[e.length - 1][12] !== 0) S.ft = t; S.sn = { t, x: S.x, z: S.z, h: S.h, v: S.v, w: S.hw || 0, f: flags(S), a: S.alive, d: S.draft, s: S.set } } } if (e.length) out.e = e.slice(0, 24);
       const c = []; for (const o of Deep.list) { if (o.gh || o.st === 'gone') continue; const R = o.k === 'shark' ? 170 : 250, dead = o.st === 'dead'; if (!ps.some(p => dist(p, o) < R)) continue; const n = o.sn; if (due(o, t, o.k === 'shark' ? 1 : 2) || n.k !== dead || !!n.j !== !!o.jump || Math.abs(n.y - o.y) > 1.6 && !o.jump || Math.abs(n.hp - o.hp) > 2) { if (!o.id) { o.id = nid(); } c.push(Deep.row(o)); o.sn = { t, x: o.x, y: o.y, z: o.z, h: o.h, v: o.v, w: o.w || 0, k: dead, j: o.jump, hp: o.hp } } } if (c.length) out.c = c.slice(0, 10);
@@ -27,7 +27,7 @@ window.Fleet = (() => {
     } return any ? out : null
   };
   // A report from another captain
-  F.got = (p, m) => { if (!m) return; if (m.i !== undefined) isle(p, m.i); if (mode !== 'sea' && mode !== 'lost' || p.X == null) return; if (Array.isArray(m.e)) for (const r of m.e.slice(0, 24)) foe(p, r); if (Array.isArray(m.c)) for (const r of m.c.slice(0, 10)) if (Array.isArray(r) && !tomb.has(r[0])) Deep.take(p, r); if (Array.isArray(m.k)) Kraken.take(p, m.k) };
+  F.got = (p, m) => { if (!m) return; if (m.f !== undefined) p.flag = Flags.ok(m.f); if (m.i !== undefined) isle(p, m.i); if (mode !== 'sea' && mode !== 'lost' || p.X == null) return; if (Array.isArray(m.e)) for (const r of m.e.slice(0, 24)) foe(p, r); if (Array.isArray(m.c)) for (const r of m.c.slice(0, 10)) if (Array.isArray(r) && !tomb.has(r[0])) Deep.take(p, r); if (Array.isArray(m.k)) Kraken.take(p, m.k) };
   function foe(p, r) {
     if (!Array.isArray(r) || typeof r[0] !== 'string' || r[0].length > 16 || tomb.has(r[0])) return null; const kind = KS[r[1]], e = fin(r[2], 0, 1e6) | 0, x = fin(r[3], -1500, 1500, NaN), z = fin(r[4], -1500, 1500, NaN); if (!kind || x !== x || z !== z) return null; let S = G.get(r[0]);
     if (S && !S.gh) { if (e < S.e || e === S.e && Live.tag < p.tag) return null; S.slot = null; S.tok = S.hunt = 0 } else if (S && S.gh !== p && e < S.e) return null;
@@ -96,7 +96,7 @@ window.Fleet = (() => {
   // Nobody can hurt, or be hurt by, a captain who's a guest at an island, or fighting the kraken alongside others
   F.safe = (p, x, z) => { if (Kraken.truce(x, z)) return true; if (save.isle && at_(save.isle.id, x, z) && (!F.guests() || F.guests() === 1 && p && p.mate)) return true; if (window.Isles) for (const o of Isles.all.values()) if (Isles.owner(o.id) && at_(o.id, x, z) && (p && p.tag === o.tag ? Isles.mode(o) < 2 : Isles.welcome(o, p))) return true; return false };
   F.target = (x, z) => { const q = nearest({ x, z }, 125, p => act_(p) && Board.foeCap(p)); return q && q.p };
-  function isle(p, i) { const id = i && Number.isInteger(i.id) && islands[i.id] && i.id > 0 ? i.id : 0, sig = id; p.isle = id ? { id, g: fin(i.g, 0, 2) | 0 } : null; p.isleSig = sig; if (id && window.Isles) Isles.hint({ isle: id, tag: p.tag, name: p.name, crew: p.crewName, built: i.b, guest: i.g, mate: p.mate }) }
+  function isle(p, i) { const id = i && Number.isInteger(i.id) && islands[i.id] && i.id > 0 ? i.id : 0, sig = id; p.isle = id ? { id, g: fin(i.g, 0, 2) | 0 } : null; p.isleSig = sig; if (id && window.Isles) Isles.hint({ isle: id, tag: p.tag, name: p.name, crew: p.crewName, built: i.b, guest: i.g, mate: p.mate, flag: p.flag || '', deco: i.d }) }
   F.left = () => { };
   const visits = () => F.isleUI();
   return F

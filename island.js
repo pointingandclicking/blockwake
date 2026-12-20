@@ -1,23 +1,23 @@
 'use strict';
 /* Blockwake island: plans, the works crew that builds them, strongbox runs, thieves and wrecks */
 Object.assign(save, { works: null, box: null, wreck: null });
-const DEEDS = [[10, 2200], [9, 2500], [7, 2500], [3, 2600], [11, 2800], [1, 3000], [4, 3200], [6, 3200], [12, 3200], [5, 3400], [2, 3600], [8, 3800]];
+const DEEDS = [[10, 4500], [9, 5000], [7, 5000], [3, 5200], [11, 5600], [1, 6000], [4, 6500], [6, 6500], [12, 6500], [5, 7000], [2, 7500], [8, 8000]];
 // c: gold, m: minutes of work, need: what must stand first, inc: gold a minute while you sail
 const BUILD = [
-  { k: 'jetty', n: 'Jetty', c: 600, m: 3, d: 'Dock, repair and shop at your own island.' },
-  { k: 'roads', n: 'Roads', c: 1000, m: 4, need: ['jetty'], d: 'Paved paths from the jetty to every building.' },
-  { k: 'cottages', n: 'Cottages', c: 1500, m: 5, need: ['jetty'], inc: 6, d: 'Settlers move in. Bigger buildings need them as staff.' },
-  { k: 'yard', n: 'Builders’ yard', c: 1800, m: 5, need: ['roads'], d: 'The works crew builds 70% faster from then on.' },
-  { k: 'store', n: 'Warehouse', c: 1400, m: 4, need: ['roads'], d: 'Your island can hold twice as much gold before it stops earning.' },
-  { k: 'farm', n: 'Banana farm', c: 1200, m: 5, need: ['jetty'], inc: 14, d: 'Steady income, and it fills your bananas.' },
-  { k: 'mine', n: 'Gold mine', c: 3000, m: 7, need: ['roads', 'cottages'], inc: 28, d: 'Good income from the hill.' },
-  { k: 'tower', n: 'Watchtower', c: 2000, m: 6, need: ['roads'], d: 'Fires on enemies near the island, and scares thieves off.' },
-  { k: 'tavern', n: 'Tavern', c: 2000, m: 6, need: ['cottages'], inc: 10, d: 'Crew wages are halved.' },
-  { k: 'manor', n: 'Captain’s manor', c: 6000, m: 12, need: ['roads', 'cottages', 'tavern'], inc: 36, d: 'Your flag over the island, and wealthy guests.' },
-  { k: 'casino', n: 'Casino', c: 8000, m: 15, need: ['roads', 'cottages', 'tower'], inc: 24, d: 'Locals play every day, and real captains can sail in and gamble their gold at your tables.' }];
+  { k: 'jetty', n: 'Jetty', c: 1000, m: 3, d: 'Dock, repair and shop at your own island.' },
+  { k: 'roads', n: 'Roads', c: 1800, m: 4, need: ['jetty'], d: 'Paved paths from the jetty to every building.' },
+  { k: 'cottages', n: 'Cottages', c: 2600, m: 5, need: ['jetty'], inc: 6, d: 'Settlers move in. Bigger buildings need them as staff.' },
+  { k: 'yard', n: 'Builders’ yard', c: 3200, m: 5, need: ['roads'], d: 'The works crew builds 70% faster from then on.' },
+  { k: 'store', n: 'Warehouse', c: 2500, m: 4, need: ['roads'], d: 'Your island can hold twice as much gold before it stops earning.' },
+  { k: 'farm', n: 'Banana farm', c: 2200, m: 5, need: ['jetty'], inc: 14, d: 'Steady income, and it fills your bananas.' },
+  { k: 'mine', n: 'Gold mine', c: 5500, m: 7, need: ['roads', 'cottages'], inc: 28, d: 'Good income from the hill.' },
+  { k: 'tower', n: 'Watchtower', c: 3800, m: 6, need: ['roads'], d: 'Fires on enemies near the island, and scares thieves off.' },
+  { k: 'tavern', n: 'Tavern', c: 3800, m: 6, need: ['cottages'], inc: 10, d: 'Crew wages are halved.' },
+  { k: 'manor', n: 'Captain’s manor', c: 12000, m: 12, need: ['roads', 'cottages', 'tavern'], inc: 36, d: 'Your flag over the island, and wealthy guests.' },
+  { k: 'casino', n: 'Casino', c: 16000, m: 15, need: ['roads', 'cottages', 'tower'], inc: 24, d: 'Locals play every day, and real captains can sail in and gamble their gold at your tables.' }];
 const BB = Object.fromEntries(BUILD.map(b => [b.k, b]));
-const worth = () => save.gold + SHOP.reduce((a, s) => a + (save.owned.includes(s.n) ? s.price : 0), 0) + UPG.reduce((a, u) => a + u.c.slice(0, up(u.k)).reduce((x, y) => x + y, 0), 0) + (save.isle ? 2500 : 0);
-const canBuyIsle = () => worth() >= 3000 || SHOP.some(s => s.price >= 1200 && save.owned.includes(s.n)), built = k => !!(save.isle && save.isle.b.includes(k));
+const worth = () => save.gold + SHOP.reduce((a, s) => a + (save.owned.includes(s.n) ? s.price : 0), 0) + UPG.reduce((a, u) => a + u.c.slice(0, lv(u.k)).reduce((x, y) => x + y, 0), 0) + (save.isle ? 5000 : 0);
+const canBuyIsle = () => worth() >= 6000 || SHOP.some(s => s.price >= 2600 && save.owned.includes(s.n)), built = k => !!(save.isle && save.isle.b.includes(k));
 const income = () => save.isle ? BUILD.reduce((a, b) => a + (built(b.k) ? b.inc || 0 : 0), 0) : 0, bankCap = () => income() * (built('store') ? 40 : 20);
 
 /* ---------- raising buildings ---------- */
@@ -26,7 +26,7 @@ const jettyDir = I => { if (I.jd != null) return I.jd; let best = 0, bs = 1e9; c
 const front = (I, i, j, n, y) => { if (n < 5) return 0; let c = 0; for (let b = n; b < n + 5; b++) for (let a = 1; a < n - 1; a++) { const h = I.h0[(j + b) * I.n + i + a]; c += h > y ? (h - y) * 5 : Math.max(0, y - h - (b - n + 1)) * .8 } return c };
 function plot(E, k, n) { // flattest free patch away from the jetty path
   const I = E.I; let best = null, bs = 1e9; const jx = I.x + Math.sin(jettyDir(I)) * I.jr, jz = I.z + Math.cos(jettyDir(I)) * I.jr;
-  for (let j = 4; j < I.n - n - 4; j++) for (let i = 4; i < I.n - n - 4; i++) { let lo = 99, hi = -99; for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const h = I.h0[(j + b) * I.n + i + a]; lo = Math.min(lo, h); hi = Math.max(hi, h) } const x = I.x + (i + n / 2 - I.n / 2) * CELL, z = I.z + (j + n / 2 - I.n / 2) * CELL; if (lo < 1 || hi > 24 || hi - lo > 7 || Math.hypot(x - jx, z - jz) < n * .8 + 4 || Object.values(E.plots).some(p => Math.abs(p.i + p.n / 2 - i - n / 2) < (p.n + n) / 2 + 1 && Math.abs(p.j + p.n / 2 - j - n / 2) < (p.n + n) / 2 + 1)) continue; const s = (hi - lo) * 12 + Math.hypot(x - I.x, z - I.z) * .25 + hi * .4 + front(I, i, j, n, hi); if (s < bs) { bs = s; best = { i, j, x, z, n, lo, y: hi } } } return best && (E.plots[k] = best) }
+  const sk = I.n > 100 ? 2 : 1; for (let j = 4; j < I.n - n - 4; j += sk) for (let i = 4; i < I.n - n - 4; i += sk) { let lo = 99, hi = -99; for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const h = I.h0[(j + b) * I.n + i + a]; lo = Math.min(lo, h); hi = Math.max(hi, h) } const x = I.x + (i + n / 2 - I.n / 2) * CELL, z = I.z + (j + n / 2 - I.n / 2) * CELL; if (lo < 1 || hi > 24 || hi - lo > 7 || Math.hypot(x - jx, z - jz) < n * .8 + 4 || Object.values(E.plots).some(p => Math.abs(p.i + p.n / 2 - i - n / 2) < (p.n + n) / 2 + 1 && Math.abs(p.j + p.n / 2 - j - n / 2) < (p.n + n) / 2 + 1)) continue; const s = (hi - lo) * 12 + Math.hypot(x - I.x, z - I.z) * .25 + hi * .4 + front(I, i, j, n, hi); if (s < bs) { bs = s; best = { i, j, x, z, n, lo, y: hi } } } return best && (E.plots[k] = best) }
 const wall = (I, p, a0, b0, a1, b1, y) => { for (let b = b0; b < b1; b++) for (let a = a0; a < a1; a++) I.h[(p.j + b) * I.n + p.i + a] = y };
 const SIZE = { farm: 7, mine: 4, tower: 3, tavern: 5, manor: 7, cottages: 6, yard: 5, store: 5, casino: 8, bank: 5 };
 // Keep only the first part of a building: from the ground up, or along its length
@@ -72,6 +72,7 @@ function raise(who = 'me', src = save.isle, job = save.works && save.works.phase
   const anchor = (p, x, y, z, k = 1) => { beam(p, [x, y, z], [x, y + 1.5 * k, z], .14 * k, 16, DARK); bs(p, x - .45 * k, y + 1.15 * k, z - .07, x + .45 * k, y + 1.28 * k, z + .07, 16, TIM); for (const s of [-1, 1]) { beam(p, [x, y, z], [x + s * .55 * k, y + .3 * k, z], .13 * k, 16, DARK); beam(p, [x + s * .55 * k, y + .3 * k, z], [x + s * .62 * k, y + .68 * k, z], .15 * k, 16, DARK, .05) } bs(p, x - .16 * k, y + 1.45 * k, z - .06, x + .16 * k, y + 1.7 * k, z + .06, 16, DARK) };
   const gun_ = (p, x, y, z, d = 1) => { bs(p, x - .34, y, z - .5, x + .34, y + .34, z + .4, 1, TIM.map(v => v * 1.5)); for (const a of [-.4, .28]) for (const c of [-.4, .2]) bs(p, x + a, y, z + c, x + a + .12, y + .26, z + c + .24, 16, TIM2); beam(p, [x, y + .5, z - .55 * d], [x, y + .62, z + 1.05 * d], .38, 16, DARK, .28); bs(p, x - .2, y + .46, z + .9 * d - .06, x + .2, y + .82, z + .9 * d + .08, 16, [.2, .2, .24]) };
   const coil = (p, x, z, y = 0) => { for (let i = 0; i < 3; i++) { const r = .38 - i * .07; for (const [a, c, e, f] of [[-r, -r, r, -r + .12], [-r, r - .12, r, r], [-r, -r, -r + .12, r], [r - .12, -r, r, r]]) bs(p, x + a, y + i * .11, z + c, x + e, y + i * .11 + .1, z + f, 16, ROPE.map(v => v * (.85 + i * .1))) } };
+  decKit = decKit || { bs, beam, gl, lantern, barrel, crate_, skull, anchor, gun_, coil, use: (a, o) => { b = a; g = o } };
   const DRAW = {
     jetty() { const a = jettyDir(I), r0 = I.jr - 4, r1 = I.R + 15, dx = Math.sin(a), dz = Math.cos(a), f = E.f ?? 1; for (let r = r0; r < r0 + (r1 - r0) * f; r += 1.5) { const c = [I.x + dx * r, I.z + dz * r]; const R = (x0, y0, z0, x1, y1, z1, t, col) => { const P = (x, y, z) => [c[0] + dx * z + dz * x, y, c[1] + dz * z - dx * x], m = P((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), q = (...v) => poly(b, v, t, col, m[0], m[1], m[2]); q(P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1)); for (const z of [z0, z1]) q(P(x0, y0, z), P(x1, y0, z), P(x1, y1, z), P(x0, y1, z)); for (const x of [x0, x1]) q(P(x, y0, z0), P(x, y0, z1), P(x, y1, z1), P(x, y1, z0)) }; R(-2, 1.7, 0, 2, 2, 1.4, 0, RGB[0]); if (Math.round((r - r0) / 1.5) % 4 === 0) { for (const e of [-1.9, 1.5]) R(e, -6, 0, e + .4, 2.7, .4, 1, RGB[1]); if (Math.round((r - r0) / 1.5) % 8 === 0) { R(1.6, 2.7, .1, 1.8, 4.1, .3, 1, RGB[1]); R(.9, 4.0, .12, 1.8, 4.12, .28, 1, RGB[1]); R(.88, 3.82, .05, 1.18, 3.9, .35, 16, DARK); const q = [c[0] + dx * .2 + dz * 1.03, c[1] + dz * .2 - dx * 1.03]; box(g, q[0] - .1, 3.5, q[1] - .1, q[0] + .1, 3.82, q[1] + .1, 16, lit) } } }
       for (let r = r0; r < r0 + (r1 - r0) * f; r += .5) for (let e = -1.9; e <= 1.9; e += .5) { const i = Math.floor((dx * r + dz * e) / s + I.n / 2), j = Math.floor((dz * r - dx * e) / s + I.n / 2); if (i >= 0 && j >= 0 && i < I.n && j < I.n && I.h[j * I.n + i] < 2) I.h[j * I.n + i] = 2 } },
@@ -106,7 +107,7 @@ function raise(who = 'me', src = save.isle, job = save.works && save.works.phase
     if (k === now && p) { wall(I, p, 0, 0, p.n, p.n, p.y); b = partial(b, E.f, 1); g = partial(g, E.f > .95 ? 1 : 0, 1); const w = p.n * s, hh = (k === 'tower' ? 10 : k === 'farm' ? 1.5 : k === 'manor' || k === 'casino' ? 8 : 4) * Math.max(.3, E.f) + 1; for (const [x, z] of [[-.3, -.3], [w, -.3], [-.3, w], [w, w]]) bx(p, x, 0, z, x + .3, hh, z + .3, 1, RGB[0]); for (let y = 1.4; y < hh; y += 2) { for (const z of [-.2, w + .1]) bx(p, -.3, y, z, w + .3, y + .15, z + .15, 0, RGB[2]); for (const x of [-.2, w + .1]) bx(p, x, y, -.3, x + .15, y + .15, w + .3, 0, RGB[2]) } bx(p, -1.6, 0, 1, -.6, 1, 2, 6, WHITE); bx(p, -1.6, 0, 2.4, -.6, .5, 4.4, 1, RGB[0]) }
     if (p && p.n >= 5) { const c = p.n >> 1, n = I.n; for (const a of p.n % 2 ? [c - 1, c, c + 1] : [c - 2, c - 1, c, c + 1]) for (let q = 0, y = p.y - 1; q < 9; q++, y--) { const jj = p.j + p.n + q, k2 = jj * n + p.i + a, gh = jj < n ? I.h0[k2] : -9; if (gh >= y || jj >= n) break; I.h[k2] = y; const x = p.ox + a * s, z = p.oz + (p.n + q) * s; box(B0, x, Math.max(gh, -4) - .2, z, x + s, y, z + s, 12, [1.15, 1.1, 1]); if (a === (p.n % 2 ? c - 1 : c - 2) || a === c + 1) { const e = a === c + 1 ? x + s - .18 : x; box(B0, e, y, z, e + .18, y + .75, z + .18, 1, RGB[1]) } } }
     if (p && p.y > p.lo) box(B0, p.ox, p.lo - .5, p.oz, p.ox + p.n * s, p.y, p.oz + p.n * s, 12, WHITE); add(B0, b); add(G0, g) }
-  E.f = 1; const m = new THREE.Mesh(geo(B0), M.solid); m.castShadow = m.receiveShadow = true; E.g.add(m); if (G0.p.length) E.g.add(new THREE.Mesh(geo(G0), M.glow)); for (const [x, y, z, k, kind] of E.flags) { const q = new THREE.Mesh(flagGeo, flagM[kind]); q.position.set(x, y, z); q.scale.setScalar(k); q.rotation.y = -wind.a + 1.57; q.castShadow = true; E.g.add(q) } scene.add(E.g)
+  E.f = 1; const m = new THREE.Mesh(geo(B0), M.solid); m.castShadow = m.receiveShadow = true; E.g.add(m); if (G0.p.length) E.g.add(new THREE.Mesh(geo(G0), M.glow)); for (const [x, y, z, k, kind] of E.flags) { const q = new THREE.Mesh(flagGeo, Flags.mat(Flags.of(who, I.id), kind)); q.position.set(x, y, z); q.scale.setScalar(k); q.rotation.y = -wind.a + 1.57; q.castShadow = true; E.g.add(q) } scene.add(E.g); Decor.build(E)
 }
 const nearIsle = () => save.isle && Math.hypot(me.x - islands[save.isle.id].x, me.z - islands[save.isle.id].z) < islands[save.isle.id].R + 48;
 const offIsle = (I, da, r) => { const a = jettyDir(I) + da; return { x: I.x + Math.sin(a) * (I.R + r), z: I.z + Math.cos(a) * (I.R + r), h: a } }, isleSpot = () => offIsle(islands[save.isle.id], 0, 34);

@@ -32,13 +32,21 @@ const B = [null,
   { n: 'Helm', m: .4, hp: 99, rot: 1, tint: 1, d: 'You steer from here. One per ship.' },
   { n: 'Lantern', m: .1, hp: .6, d: 'Lights the deck after dark.' },
   { n: 'Cargo crate', m: .4, hp: 1, full: 1, tile: 6, d: 'Each one stows two more pieces of loot.' },
-  { n: 'Flag', m: .05, hp: .5, tint: 1, d: 'Fly your colours.' },
+  { n: 'Flag', m: .05, hp: .5, tint: 1, d: 'Flies your own flag, once you draw one under Flag in the port shop.' },
   { n: 'Steam engine', m: 5, hp: 3, rot: 1, full: 0, solid: 1, tight: 1, cost: 220, d: 'Pushes the ship whatever the wind does.' },
   { n: 'Gold block', m: 1.4, hp: 2, full: 1, tight: 1, tile: 7, cost: 12, d: 'Pure showing off.' },
   { n: 'Figurehead', m: .5, hp: 1.5, rot: 1, tint: 1, d: 'Sea dragon for the bow.' },
   { n: 'Glow crystal', m: .3, hp: 1, full: 1, tight: 1, tint: 1, glow: 1, tile: 8, d: 'Shines in whatever colour you paint it.' },
-  { n: 'Cork', m: .1, hp: .5, full: 1, tight: 1, tile: 9, d: 'Very light. Floats even when the hull is full of holes.' }];
-const T = { plank: 1, log: 2, slope: 3, keel: 4, slab: 5, iron: 6, glass: 7, mast: 8, sail: 9, rail: 10, ladder: 11, cannon: 12, long: 13, helm: 14, lantern: 15, crate: 16, flag: 17, engine: 18, gold: 19, figure: 20, crystal: 21, cork: 22 };
+  { n: 'Cork', m: .1, hp: .5, full: 1, tight: 1, tile: 9, d: 'Very light. Floats even when the hull is full of holes.' },
+  { n: 'Carronade', m: 2.2, hp: 2, rot: 1, cost: 260, gun: 3, d: 'Short and brutal. Smashes hulls up close, but drops shot in the sea past 100 m.' },
+  { n: 'Swivel gun', m: .5, hp: 1, rot: 1, cost: 140, gun: 4, d: 'Small shot, loaded in about a second. Swings wider than other guns.' },
+  { n: 'Mortar', m: 3.4, hp: 2, rot: 1, cost: 650, gun: 5, d: 'Lobs bombs high over walls and waves. Slow to load, and they burst when they land.' },
+  { n: 'Chain gun', m: 2, hp: 2, rot: 1, cost: 320, gun: 6, d: 'Fires two balls on a chain. Shreds sails and masts so a ship can’t run.' },
+  { n: 'Copper plate', m: .9, hp: 2.4, full: 1, tight: 1, tint: 0, tile: 16, cost: 5, d: 'Tougher than wood and lighter than iron.' }];
+// How each kind of gun shoots. sp: speed, pow: damage, cd: seconds to load, arc: how far it swings
+const GUNS = [null, { sp: 56, pow: 1.05, cd: 4, arc: .62 }, { sp: 72, pow: 1.7, cd: 5.5, arc: .62 }, { sp: 40, pow: 2.6, cd: 5.5, arc: .62, s: 1.35 }, { sp: 62, pow: .42, cd: 1.15, arc: 1.05, s: .55 }, { sp: 41, pow: 2.7, cd: 9, arc: .8, lob: 1, s: 1.6 }, { sp: 54, pow: .4, cd: 5, arc: .62, chain: 1, s: .8 }];
+const T = { plank: 1, log: 2, slope: 3, keel: 4, slab: 5, iron: 6, glass: 7, mast: 8, sail: 9, rail: 10, ladder: 11, cannon: 12, long: 13, helm: 14, lantern: 15, crate: 16, flag: 17, engine: 18, gold: 19, figure: 20, crystal: 21, cork: 22, carro: 23, swivel: 24, mortar: 25, chain: 26, copper: 27 };
+const gunOf = k => GUNS[(B[k] && B[k].gun) || 1];
 
 /* ---------- pixel textures ---------- */
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -144,12 +152,20 @@ function meshShip(d, set = 1, yMax = H) {
       const f = k === T.long ? 1.75 : 1.3, w = k === T.long ? .02 : 0, g = k === T.long ? [.82, .6, .32] : DARK;
       bx(.16, 0, .08, .84, .34, .8, 1, BROWN); for (const a of [.04, .82]) for (const e of [.1, .58]) bx(a, 0, e, a + .14, .24, e + .24, 16, DARK);
       bx(.32 - w, .34, -.06, .68 + w, .7, .5, 16, g); bx(.37 - w, .38, .5, .63 + w, .66, f, 16, g); bx(.33 - w, .34, f, .67 + w, .7, f + .12, 16, g);
+    } else if (k === T.carro) {
+      const g = [.36, .34, .36]; bx(.12, 0, .05, .88, .3, .85, 1, BROWN); for (const a of [0, .84]) for (const e of [.08, .58]) bx(a, 0, e, a + .16, .26, e + .26, 16, DARK); bx(.2, .3, -.05, .8, .88, .55, 16, g); bx(.24, .34, .55, .76, .84, 1.02, 16, g); bx(.18, .28, 1.02, .82, .9, 1.16, 16, [.5, .46, .42]); bx(.34, .44, 1.14, .66, .74, 1.18, 16, [.06, .06, .07]);
+    } else if (k === T.swivel) {
+      bx(.4, 0, .4, .6, .62, .6, 1, BROWN); bx(.34, .62, .4, .66, .72, .6, 16, DARK); bx(.4, .7, .1, .6, .9, 1.05, 16, [.82, .6, .32]); bx(.37, .67, 1.05, .63, .93, 1.15, 16, [.9, .7, .4]); bx(.46, .76, -.25, .54, .84, .1, 1, RGB[0]);
+    } else if (k === T.mortar) {
+      bx(.06, 0, .06, .94, .26, .94, 1, BROWN); bx(.1, .26, .28, .26, .7, .72, 16, DARK); bx(.74, .26, .28, .9, .7, .72, 16, DARK); for (let q = 0; q < 4; q++) bx(.22 - q * .01, .24 + q * .22, .2 + q * .09, .78 + q * .01, .5 + q * .22, .7 + q * .09, 16, [.34 + q * .03, .33 + q * .03, .36 + q * .03]); bx(.18, 1.12, .52, .82, 1.24, 1.1, 16, [.82, .6, .32]); bx(.34, 1.22, .66, .66, 1.26, .96, 16, [.06, .06, .07]);
+    } else if (k === T.chain) {
+      bx(.1, 0, .08, .9, .34, .8, 1, BROWN); for (const a of [-.02, .86]) for (const e of [.1, .58]) bx(a, 0, e, a + .16, .24, e + .24, 16, DARK); for (const a of [.14, .54]) { bx(a, .34, -.02, a + .32, .66, .5, 16, [.82, .6, .32]); bx(a + .04, .38, .5, a + .28, .62, 1.25, 16, [.82, .6, .32]); bx(a, .34, 1.25, a + .32, .66, 1.36, 16, DARK) }
     } else if (k === T.helm) {
       bx(.36, 0, .4, .64, .95, .68, 1, col); const g = RGB[7];
       for (const a of [[.1, .6, .9, .72], [.1, 1.28, .9, 1.4], [.1, .6, .22, 1.4], [.78, .6, .9, 1.4], [0, .95, 1, 1.05], [.45, .5, .55, 1.5]]) bx(a[0], a[1], .24, a[2], a[3], .34, 1, col);
       bx(.42, .92, .18, .58, 1.08, .4, 16, g);
     } else if (k === T.lantern) { box(S, .28, 0, .28, .72, .1, .72, 16, DARK, o); box(S, .28, .62, .28, .72, .74, .72, 16, DARK, o); box(S, .42, .74, .42, .58, 1, .58, 16, DARK, o); box(out.glow, .33, .1, .33, .67, .62, .67, 16, [1, .82, .42], o) }
-    else if (k === T.flag) { box(S, .44, 0, .44, .56, 1, .56, 1, BROWN, o); box(S, .47, .35, -.75, .53, .95, .44, 5, col, o); }
+    else if (k === T.flag) { box(S, .44, 0, .44, .56, 1, .56, 1, BROWN, o); if (d.flag) box(S, .44, 1, .44, .56, 1.3, .56, 1, BROWN, o); else box(S, .47, .35, -.75, .53, .95, .44, 5, col, o); }
     else if (k === T.engine) { bx(.04, 0, .02, .96, .8, .98, 3, WHITE); bx(.3, .8, .55, .7, 1.7, .95, 16, DARK); bx(.24, 1.6, .49, .76, 1.75, 1.01, 16, RGB[5]); box(out.glow, .3, .18, -.02, .7, .5, .04, 16, [1, .5, .15], o, R) }
     else if (k === T.figure) {
       bx(.25, 0, 0, .75, .8, .5, 1, col); bx(.22, .45, .3, .78, 1.05, 1, 1, col); bx(.28, .5, 1, .72, .82, 1.5, 1, col); bx(.28, .36, .9, .72, .46, 1.4, 1, col);
@@ -161,7 +177,7 @@ function meshShip(d, set = 1, yMax = H) {
 }
 // collision boxes inside one cell: [x0,y0,z0,x1,y1,z1]
 const FULLB = [[0, 0, 0, 1, 1, 1]], SLOPEB = [0, 1, 2, 3].map(r => [0, 1, 2, 3].map(s => { const a = s / 4, b = a + .25, h = b; return r === 0 ? [0, 0, a, 1, h, b] : r === 1 ? [a, 0, 0, b, h, 1] : r === 2 ? [0, 0, 1 - b, 1, h, 1 - a] : [1 - b, 0, 0, 1 - a, h, 1] }));
-const colBoxes = (k, r) => !k || k === T.sail || k === T.flag || k === T.ladder || k === T.lantern ? null : k === T.slab ? [[0, 0, 0, 1, .5, 1]] : k === T.slope ? SLOPEB[r] : k === T.mast || k === T.rail ? [[.3, 0, .3, .7, 1, .7]] : k === T.helm ? [[.3, 0, .3, .7, 1, .7]] : k === T.cannon || k === T.long ? [[.15, 0, .1, .85, .7, .9]] : FULLB;
+const colBoxes = (k, r) => !k || k === T.sail || k === T.flag || k === T.ladder || k === T.lantern ? null : k === T.slab ? [[0, 0, 0, 1, .5, 1]] : k === T.slope ? SLOPEB[r] : k === T.mast || k === T.rail ? [[.3, 0, .3, .7, 1, .7]] : k === T.helm ? [[.3, 0, .3, .7, 1, .7]] : B[k].gun ? [[.15, 0, .1, .85, .7, .9]] : FULLB;
 
 /* ---------- flotation ---------- */
 // The sea is flood-filled into the hull from outside, level by level. Whatever it cannot reach keeps the ship up.
@@ -268,19 +284,21 @@ const PRESETS = {
 };
 // Ready-made ships sold in port. The price covers every gun and plate aboard.
 const SHOP = [
-  { n: 'Longship', price: 500, d: 'Low and fast, with three guns a side.', f: () => makeShip({ len: 25, half: 3, deck: 2, hullC: 1, trimC: 0, wallC: 6, sailC: 3, stripe: 5, deckC: 0, masts: [[12, 5, 3, 11, 5]], guns: [6, 10, 16], figC: 5, crates: 2 }) },
-  { n: 'Junk', price: 900, d: 'Three masts make her the fastest of the lot.', f: () => makeShip({ len: 27, half: 4, deck: 3, hullC: 5, trimC: 4, wallC: 7, deckC: 0, sailC: 6, castle: 7, masts: [[10, 4, 4, 10, 4], [17, 4, 3, 11, 4], [23, 2, 3, 8, 2]], guns: [8, 12, 15, 19], figC: 8, crates: 4 }) },
-  { n: 'Catamaran', price: 1200, d: 'Four sealed sections, so one leak won’t sink you.', f: catamaran },
-  { n: 'Galleon', price: 1700, d: 'Two gun decks, seven guns a side.', f: () => makeShip({ len: 31, half: 5, deck: 6, hullC: 1, trimC: 7, wallC: 10, castle: 8, masts: [[12, 5, 3, 10, 4], [21, 4, 3, 9, 3]], guns: [11, 16, 20], low: [8, 12, 16, 20], figC: 3, stripe: 10, crates: 4 }) },
-  { n: 'Ironclad', price: 2600, d: 'Iron sides and steam power. Ignores the wind.', f: () => { const d = makeShip({ len: 23, half: 4, deck: 4, hullC: 13, trimC: 4, wallC: 13, deckC: 13, iron: 1, guns: [5, 9, 13], masts: [], figC: 5, crates: 2 }); for (const x of [-1, 1]) put(d, CX + x, 1, 9, T.engine, 0), put(d, CX + x, 1, 12, T.engine, 0); return d } },
-  { n: 'Leviathan', price: 4500, d: 'Long guns, iron belt, engines and gold trim.', f: leviathan }];
+  { n: 'Longship', price: 900, d: 'Low and fast, with three guns a side.', f: () => makeShip({ len: 25, half: 3, deck: 2, hullC: 1, trimC: 0, wallC: 6, sailC: 3, stripe: 5, deckC: 0, masts: [[12, 5, 3, 11, 5]], guns: [6, 10, 16], figC: 5, crates: 2 }) },
+  { n: 'Junk', price: 1700, d: 'Three masts make her the fastest of the lot.', f: () => makeShip({ len: 27, half: 4, deck: 3, hullC: 5, trimC: 4, wallC: 7, deckC: 0, sailC: 6, castle: 7, masts: [[10, 4, 4, 10, 4], [17, 4, 3, 11, 4], [23, 2, 3, 8, 2]], guns: [8, 12, 15, 19], figC: 8, crates: 4 }) },
+  { n: 'Catamaran', price: 2600, d: 'Four sealed sections, so one leak won’t sink you.', f: catamaran },
+  { n: 'Galleon', price: 4200, d: 'Two gun decks, seven guns a side.', f: () => makeShip({ len: 31, half: 5, deck: 6, hullC: 1, trimC: 7, wallC: 10, castle: 8, masts: [[12, 5, 3, 10, 4], [21, 4, 3, 9, 3]], guns: [11, 16, 20], low: [8, 12, 16, 20], figC: 3, stripe: 10, crates: 4 }) },
+  { n: 'Ironclad', price: 7500, d: 'Iron sides and steam power. Ignores the wind.', f: () => { const d = makeShip({ len: 23, half: 4, deck: 4, hullC: 13, trimC: 4, wallC: 13, deckC: 13, iron: 1, guns: [5, 9, 13], masts: [], figC: 5, crates: 2 }); for (const x of [-1, 1]) put(d, CX + x, 1, 9, T.engine, 0), put(d, CX + x, 1, 12, T.engine, 0); return d } },
+  { n: 'Leviathan', price: 14000, d: 'Long guns, iron belt, engines and gold trim.', f: leviathan }];
+// Give every nth gun aboard a different kind
+const regun = (d, k, n, o = 0) => { let q = o; for (let i = 0; i < N; i++) if (d.t[i] === T.cannon || d.t[i] === T.long) if ((q++ >> 1) % n === 0) d.t[i] = k };
 const FOES = {
   trader: () => makeShip({ len: 23, half: 4, deck: 3, hullC: 2, trimC: 8, wallC: 3, sailC: 3, stripe: 8, masts: [[8, 4, 3, 10, 3], [16, 3, 3, 8, 2]], guns: [], figC: 8, crates: 4 }),
   raider: () => makeShip({ len: 17, half: 3, deck: 3, hullC: 4, trimC: 1, wallC: 4, sailC: 5, masts: [[9, 3, 3, 8, 2]], guns: [5, 10], figC: 5, skull: 1 }),
   marauder: () => makeShip({ len: 23, half: 4, deck: 3, hullC: 4, trimC: 5, wallC: 4, sailC: 4, castle: 6, masts: [[10, 4, 4, 10, 3], [17, 3, 4, 9, 3]], guns: [8, 12, 15], figC: 5, skull: 1 }),
-  hunter: () => makeShip({ len: 29, half: 4, deck: 5, hullC: 10, trimC: 7, wallC: 3, sailC: 3, stripe: 10, deckC: 0, castle: 8, masts: [[11, 5, 3, 10, 4], [20, 4, 3, 9, 3]], guns: [9, 13, 17, 21], low: [11, 15, 19], figC: 7 }),
-  iron: () => { const d = SHOP[4].f(); return d },
-  dread: () => makeShip({ len: 31, half: 5, deck: 6, hullC: 4, trimC: 11, wallC: 11, sailC: 11, castle: 8, masts: [[12, 5, 3, 10, 4], [21, 4, 3, 9, 4]], guns: [11, 16, 20], low: [8, 12, 16, 20], figC: 11, skull: 1 })
+  hunter: () => { const d = makeShip({ len: 29, half: 4, deck: 5, hullC: 10, trimC: 7, wallC: 3, sailC: 3, stripe: 10, deckC: 0, castle: 8, masts: [[11, 5, 3, 10, 4], [20, 4, 3, 9, 3]], guns: [9, 13, 17, 21], low: [11, 15, 19], figC: 7 }); regun(d, T.chain, 4); return d },
+  iron: () => { const d = SHOP[4].f(); regun(d, T.carro, 2); return d },
+  dread: () => { const d = makeShip({ len: 31, half: 5, deck: 6, hullC: 4, trimC: 11, wallC: 11, sailC: 11, castle: 8, masts: [[12, 5, 3, 10, 4], [21, 4, 3, 9, 4]], guns: [11, 16, 20], low: [8, 12, 16, 20], figC: 11, skull: 1 }); regun(d, T.mortar, 4); return d }
 };
 
 /* ---------- ship codes ---------- */

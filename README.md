@@ -44,6 +44,8 @@ Email sign-in is off by default, because Supabase's built-in sender only deliver
 | `deep.js` | Swimming, ladders, sharks, whales, the megalodon, fish, clams, the harpoon |
 | `board.js` | Infamy, enemy crews, boarding and plunder, bounty hunters, player battles |
 | `island.js` | Your island: plans, the works crew, strongbox runs, thieves, wrecks |
+| `flags.js` | Drawing your own flag, and flying it from ships, islands and the chart |
+| `decor.js` | Decorations you place on your island, and the big flag on its peak |
 | `room.js` | The casino interior: tables, dice, wheel, reels, cards |
 | `town.js` | Harbour Rest on foot, its people, and tying up at a quay |
 | `casino.js` | Visiting and running casinos, betting |
@@ -63,7 +65,9 @@ Email sign-in is off by default, because Supabase's built-in sender only deliver
 - **Casinos use game gold only.** Every roll and card for visitors happens in the database; owners at their own tables play with worthless house chips dealt in the browser. For visitors, bets are capped by what the vault can pay, and each player can buy at most 3,000 chips a day. Gold won, banked or looted this way never counts on the leaderboards. Purse gold itself still lives in the player's browser, so those daily caps are what limit forged gold. Don't add real-money purchases or cash-outs: that would make it real gambling, with the licensing that brings.
 - **Player battles.** The black flag goes up by itself once a signed-in captain has sunk three ships, and B lowers it for good ("sail in peace"). Only captains who both fly it can hurt each other, never within 170 m of Harbour Rest, at an island that welcomes them, or while fighting the kraken together. The attacker's game reports a hit and the victim's game checks it before taking damage.
 - **Shared enemies.** Ships, sharks, whales, the megalodon and the kraken are shared by captains within about 700 m. Each one is run by one captain's game and copied by the others, and passes to whoever it is dealing with. Hits on a copy are sent to the owner, who checks distance and rate. Treasure marks, floating crates and jobs are still your own.
-- **Islands** are registered in the `isles` table: one captain per island, twelve in all. Buying goes through `isle_claim`, and someone whose island turns out to be taken is moved to the nearest free one with their buildings. An island whose owner hasn't played for 60 days can be claimed. Captains who aren't signed in only have an island in their own game.
+- **Islands** are registered in the `isles` table: one captain per island, twelve in all. Buying goes through `isle_claim`, and someone whose island turns out to be taken is moved to the nearest free one with their buildings. An island whose owner hasn't played for 60 days can be claimed. Captains who aren't signed in only have an island in their own game. The owner's flag is stored with the deed. Decorations aren't: they pass straight between players, so you see them once you've been near the island while its owner was playing, and your browser remembers them after that.
+- **Flags are drawn by players** and other captains see them. There's no automatic check on what they draw. To take one down: `update public.isles set flag = 'none' where owner = (select id from public.captains where name = 'Name');` The captain can draw another.
+- **The map** is set at the top of `game.js`: `WORLD` is its radius and `FAR` spreads the islands out. Everyone needs the same version to see the islands in the same places.
 
 ## Licences
 `vendor/` holds three.js r128 and supabase-js 2.119.2, both MIT. Their licences are alongside.
