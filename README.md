@@ -41,6 +41,8 @@ Email sign-in is off by default, because Supabase's built-in sender only deliver
 | `hands.js` | First-person arms, items, animations, the concertina and its tunes |
 | `bones.js` | Skeletons and treasure guards |
 | `kraken.js` | The storm kraken, pistol balls, and how the view rocks with the ship |
+| `deep.js` | Swimming, ladders, sharks, whales, the megalodon, fish, clams, the harpoon |
+| `board.js` | Infamy, enemy crews, boarding and plunder, bounty hunters, player battles |
 | `island.js` | Your island: plans, the works crew, strongbox runs, thieves, wrecks |
 | `room.js` | The casino interior: tables, dice, wheel, reels, cards |
 | `town.js` | Harbour Rest on foot, its people, and tying up at a quay |
@@ -57,7 +59,8 @@ Email sign-in is off by default, because Supabase's built-in sender only deliver
 - **Chat goes through the database**, which filters words, blocks links, limits speed and then broadcasts. Messages are deleted after about 7 days. Three different captains reporting someone within a day mutes them for an hour. Read the `reports` table in Supabase. To mute someone yourself: `update public.captains set muted_until = now() + interval '7 days' where name = 'Name';`
 - **Public names are filtered** against the `blocked_words` table. Add a word with `insert into public.blocked_words values ('word');` in the SQL Editor.
 - **Casinos use game gold only.** Every roll and card for visitors happens in the database; owners at their own tables play with worthless house chips dealt in the browser. For visitors, bets are capped by what the vault can pay, and each player can buy at most 3,000 chips a day. Gold won, banked or looted this way never counts on the leaderboards. Purse gold itself still lives in the player's browser, so those daily caps are what limit forged gold. Don't add real-money purchases or cash-outs: that would make it real gambling, with the licensing that brings.
-- **Not shared seas yet.** Each player sails their own world. Crews share invites, scores and ranks.
+- **Player battles are opt-in.** Only captains who both fly the black flag can hurt each other, and never within 170 m of Harbour Rest. The attacker's game reports a hit and the victim's game checks it (distance, rate, strength) before taking damage, so a cheater can dodge damage but can't deal impossible amounts.
+- **Enemies are per player.** Captains see and fight each other, but AI ships, sharks, whales and the kraken are separate in each player's game.
 
 ## Licences
 `vendor/` holds three.js r128 and supabase-js 2.119.2, both MIT. Their licences are alongside.
