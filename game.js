@@ -161,7 +161,7 @@ class Ship {
   cell(v) { const x = Math.floor(v.x), y = Math.floor(v.y), z = Math.floor(v.z); return inB(x, y, z) ? ix(x, y, z) : -1 }
   guns() { return this.hy.guns }
   hit(i, pow, at) { // damage a cell and its neighbours, then drop whatever is no longer attached
-    if (this === me) pow /= 1 + .2 * up('hull'); else if (this.gh) Fleet.claim(this, i, pow);
+    if (this === me) pow /= (1 + .2 * up('hull')) * (Market.on('ribs') ? 1.33 : 1); else if (this.gh) Fleet.claim(this, i, pow);
     const A = W * L, y = i / A | 0, j = i % A, x = j % W, z = j / W | 0, gone = []; const hurt = (a, b, c, p) => { if (!inB(a, b, c)) return; const q = ix(a, b, c), k = this.t[q]; if (!k || k === T.helm) return; this.dm[q] += p * (.75 + Math.random() * .5); if (this.dm[q] >= B[k].hp) { gone.push([q, k, this.c[q]]); this.t[q] = 0; this.dm[q] = 0 } };
     hurt(x, y, z, pow * 1.4); for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) hurt(x + a, y + b, z + c, pow * .62);
     if (gone.length) this.loose(gone); this.chips(gone, at); if (gone.length) this.refresh(); return gone.length
@@ -180,7 +180,7 @@ class Ship {
   repair() { const A = W * L; for (let i = 0; i < N; i++) if (this.des.t[i] && !this.t[i]) { const y = i / A | 0, j = i % A, x = j % W, z = j / W | 0; if (!(this.solo && this.solo[i]) && ![[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].some(n => inB(x + n[0], y + n[1], z + n[2]) && this.t[ix(x + n[0], y + n[1], z + n[2])])) continue; this.t[i] = this.des.t[i]; this.dm[i] = 0; this.refresh(); return new V3(x + .5, y + .5, z + .5) } return null }
   step(dt) {
     const hy = this.hy, wr = wind.rel(this.h), whole = hy.hull / Math.max(1, this.full.hull), flood = this.flood = !this.yard && (!hy.floats || whole < .58 || (this.air0 > 8 && this.air < this.air0 * .6));
-    const drv = hy.sails * .5 * this.set * wr + hy.eng * 8 * (this.set > 0 ? 1 : 0), top = this.anchor ? 0 : (drv > 0 ? Math.min(19, 1.5 + 5.2 * Math.sqrt(drv / hy.front)) : 0) * (this.slow || 1) * (this === me ? 1 + .08 * up('sail') : 1);
+    const drv = hy.sails * .5 * this.set * wr + hy.eng * 8 * (this.set > 0 ? 1 : 0), top = this.anchor ? 0 : (drv > 0 ? Math.min(19, 1.5 + 5.2 * Math.sqrt(drv / hy.front)) : 0) * (this.slow || 1) * (this === me ? (1 + .08 * up('sail')) * (Market.on('clean') ? 1.12 : 1) : 1);
     this.v += (top - this.v) * dt * (this.anchor ? .9 : top > this.v ? .3 : .22); this.h += this.rud * hy.turn * (this === me ? 1 + .15 * up('turn') : 1) * (.3 + .7 * clamp(this.v / 7, 0, 1)) * dt * (this.anchor && this.v < 1 ? .25 : 1);
     this.x += Math.sin(this.h) * this.v * dt; this.z += Math.cos(this.h) * this.v * dt;
     // flooding: draft creeps toward what the hull can now support
@@ -211,7 +211,7 @@ class Ship {
   ready(i) { return (this.cool.get(i) || 0) <= clock }
   fire(i, dir, err = 0) { // dir: world unit vector
     const p = this.gunPos(i), gk = gunOf(this.t[i]), a0 = this.r[i] * Math.PI / 2, w = this.toW(p.l.clone().add(gk.lob ? _v.set(Math.sin(a0) * .4, .8, Math.cos(a0) * .4) : _v.set(Math.sin(a0) * 1.5, 0, Math.cos(a0) * 1.5))), d = dir.clone(); d.x += rr(err); d.y += rr(err * .7); d.z += rr(err); d.normalize(); const big = gk.s || 1;
-    balls.push({ p: w, v: d.clone().multiplyScalar(this.gunSp(i)), o: this, pow: gk.pow * (this === me ? 1 + .18 * up('shot') : 1), l: 8, s: big, chain: gk.chain, lob: gk.lob }); if (this === me && window.Live) Live.fired(i, d); else if (this.foe && window.Fleet) Fleet.fired(this, i, d); this.cool.set(i, clock + (this.foe ? (gk.cd + 3 + Math.random() * 2) * (1 - .06 * Board.level()) : gk.cd * (1 - .14 * up('load')))); if (big < .7) { noise(2200, 200, .22, .5 * far(w)); tone(260, 70, .12, .4 * far(w)) } else { SFX.boom(far(w)); if (gk.lob) tone(90, 28, .7, .7 * far(w)) } for (let k = 0; k < 8 * big; k++)puff(w.x, w.y, w.z, dir.x * (3 + Math.random() * 7) + rr(1), dir.y * 4 + rr(1) + .6, dir.z * (3 + Math.random() * 7) + rr(1), .45 * big, 1.1 + Math.random() * .6, [.86, .85, .82], -.5, 1.1); this.rv += (this.r[i] === 1 ? 1 : this.r[i] === 3 ? -1 : 0) * .045 * gk.pow
+    balls.push({ p: w, v: d.clone().multiplyScalar(this.gunSp(i)), o: this, pow: gk.pow * (this === me ? (1 + .18 * up('shot')) * (save.shot > 0 ? 1.4 : 1) : 1), hot: this === me && save.shot > 0 && !!save.shot--, l: 8, s: big, chain: gk.chain, lob: gk.lob }); if (this === me && window.Live) Live.fired(i, d); else if (this.foe && window.Fleet) Fleet.fired(this, i, d); this.cool.set(i, clock + (this.foe ? (gk.cd + 3 + Math.random() * 2) * (1 - .06 * Board.level()) : gk.cd * (1 - .14 * up('load')))); if (big < .7) { noise(2200, 200, .22, .5 * far(w)); tone(260, 70, .12, .4 * far(w)) } else { SFX.boom(far(w)); if (gk.lob) tone(90, 28, .7, .7 * far(w)) } for (let k = 0; k < 8 * big; k++)puff(w.x, w.y, w.z, dir.x * (3 + Math.random() * 7) + rr(1), dir.y * 4 + rr(1) + .6, dir.z * (3 + Math.random() * 7) + rr(1), .45 * big, 1.1 + Math.random() * .6, [.86, .85, .82], -.5, 1.1); this.rv += (this.r[i] === 1 ? 1 : this.r[i] === 3 ? -1 : 0) * .045 * gk.pow
   }
   gunSp(i) { return gunOf(this.t[i]).sp * (this === me ? 1 + .06 * up('rng') : 1) }
   // Which way to point gun i to hit tgt. Mortars take the high road
@@ -237,7 +237,7 @@ function stepBalls(dt) {
       if (b.l > 0 && b.p.y < waveH(b.p.x, b.p.z)) { splash(b.p.x, b.p.z, b.lob ? 26 : 12, b.lob ? 1.7 : 1); SFX.splash(far(b.p)); b.l = 0 } else if (b.l > 0 && b.p.y < ground(b.p.x, b.p.z)) { if (b.lob) burst(b.p); for (let i = 0; i < 10; i++)puff(b.p.x, b.p.y + .5, b.p.z, rr(4), 4 + Math.random() * 4, rr(4), .35, 1.2, [.7, .6, .42], 14); b.l = 0 }
     }
   }
-  balls = balls.filter(b => b.l > 0); let i = 0; for (; i < balls.length && i < 90; i++){ const b = balls[i], k = b.s || 1; if (b.chain) _m.compose(b.p, _q.setFromAxisAngle(Y, clock * 14), _s.set(3.4, .45, .45)); else _m.makeScale(k, k, k).setPosition(b.p); ballMesh.setMatrixAt(i, _m); if (b.lob && Math.random() < .5) puff(b.p.x, b.p.y, b.p.z, rr(.3), .4, rr(.3), .3, .7, [.5, .48, .46], -.4, .5) } ballMesh.count = i; ballMesh.instanceMatrix.needsUpdate = true
+  balls = balls.filter(b => b.l > 0); let i = 0; for (; i < balls.length && i < 90; i++){ const b = balls[i], k = b.s || 1; if (b.chain) _m.compose(b.p, _q.setFromAxisAngle(Y, clock * 14), _s.set(3.4, .45, .45)); else _m.makeScale(k, k, k).setPosition(b.p); ballMesh.setMatrixAt(i, _m); if (b.hot && Math.random() < .7) puff(b.p.x, b.p.y, b.p.z, rr(.4), .5, rr(.4), .34, .5, [1, .4 + Math.random() * .3, .1], -.4, .2); if (b.lob && Math.random() < .5) puff(b.p.x, b.p.y, b.p.z, rr(.3), .4, rr(.3), .3, .7, [.5, .48, .46], -.4, .5) } ballMesh.count = i; ballMesh.instanceMatrix.needsUpdate = true
 }
 const _v2 = new V3(); let shake = 0;
 
@@ -300,7 +300,7 @@ const key = {}, tj = { x: 0, y: 0 };
 function walk(dt) {
   if (window.Show && Show.busy(dt)) return;
   const fx = Math.sin(pl.yaw), fz = Math.cos(pl.yaw); let f = (key.KeyW || key.ArrowUp ? 1 : 0) - (key.KeyS || key.ArrowDown ? 1 : 0) + -tj.y, s = (key.KeyD || key.ArrowRight ? 1 : 0) - (key.KeyA || key.ArrowLeft ? 1 : 0) + tj.x; const n = Math.hypot(f, s); if (n > 1) { f /= n; s /= n }
-  const sp = pl.carry ? 3.8 : key.ShiftLeft || TOUCH ? 7 : 4.8; let dx = (fx * f - fz * s) * sp * dt, dz = (fz * f + fx * s) * sp * dt; const jump = key.Space || pl.jump; pl.jump = 0;
+  const bt = 1 + .1 * Market.gear('boots'), sp = pl.carry ? 3.8 : key.ShiftLeft || TOUCH ? 7 : 4.8; let dx = (fx * f - fz * s) * sp * bt * dt, dz = (fz * f + fx * s) * sp * bt * dt; const jump = key.Space || pl.jump; pl.jump = 0;
   if (pl.mode === 'deck') {
     const S = stand(), p = pl.p; if (S.gone || S.dead && S !== me || !S.g.visible) { const w = S.toW(p.clone()); pl.p.copy(w); pl.yaw += S.h; pl.on = null; pl.mode = 'land'; pl.vy = 0; return } const try_ = (ax, d) => { const o = p[ax], y = p.y; p[ax] += d; if (!hitShip(S, p)) return; for (const u of [.3, .55, pl.gnd ? .55 : 0]) { p.y = y + u; if (!hitShip(S, p)) return } p.y = y; p[ax] = o };
     if (hitShip(S, p)) p.y += dt * 8; const lad = [0, 1].some(u => blockAt(S, Math.floor(p.x), Math.floor(p.y + u), Math.floor(p.z)) === T.ladder); if (lad) { dx *= .22; dz *= .22 } try_('x', dx); try_('z', dz);
@@ -357,7 +357,7 @@ function dock() { berthPort(); const n = loot.length, v = loot.reduce((a, l) => 
 function openYard() { if (window.Fleet) Fleet.release(); Kraken.end(true); Board.clear(); Deep.clear(); mode = 'yard'; me.yard = true; me.reset(); me.x = SPAWN[0]; me.z = SPAWN[1]; me.h = SPAWN[2]; me.anchor = true; setScope(false); storm.k = 0; rain.visible = false; pl.carry = null; document.exitPointerLock && document.exitPointerLock(); UI.enterYard() }
 function setSail() { me.lift = me.haul = 0; Kraken.end(true); Board.clear(); Deep.clear(); mode = 'sea'; me.yard = false; me.yMax = H; me.reset(); me.h = SPAWN[2]; me.x = SPAWN[0] + Math.sin(me.h) * 8; me.z = SPAWN[1] + Math.cos(me.h) * 8; quiet = clock + 25; pl.hp = 100; me.anchor = false; me.moor = null; me.setSail(.34); pl.zoom = clamp(Math.max(me.hy.len * 1.25, tallest(me) * 1.75), 20, 56); pl.side = 0; takeHelm(); UI.enterSea() }
 function tow() { berthPort(true); unbox(); loot = []; pl.carry = null; save.planks = Math.max(60, save.planks); setSail(); store(); toast('Towed to harbour and fully repaired') }
-function drown() { const taken = Navy.caught(); if (window.Fleet) Fleet.release(); Board.sunk(); pl.on = null; setScope(false); berthPort(true); mode = 'lost'; document.exitPointerLock && document.exitPointerLock(); UI.lost(loot.length, sinkBox(), taken) }
+function drown() { const taken = Navy.caught(); if (window.Fleet) Fleet.release(); Board.sunk(); pl.on = null; setScope(false); berthPort(true); mode = 'lost'; document.exitPointerLock && document.exitPointerLock(); const ins = save.insured, kept = ins ? loot.slice() : null; UI.lost(ins ? 0 : loot.length, sinkBox(), taken); if (ins) { loot = kept; save.insured = 0; $('lostP').textContent = `Your insurance paid out, so your purse is safe${kept.length ? ` and the ${kept.length} loot aboard was saved` : ''}. You’ll need a new policy. ` + $('lostP').textContent; store() } }
 
 const tallest = S => { for (let i = N - 1; i >= 0; i--) if (S.t[i]) return (i / (W * L) | 0) + 1; return 8 };
 // Your own sails go see-through while they're between you and what you're aiming at

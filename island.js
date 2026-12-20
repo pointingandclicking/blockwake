@@ -16,7 +16,7 @@ const BUILD = [
   { k: 'manor', n: 'Captain’s manor', c: 12000, m: 12, need: ['roads', 'cottages', 'tavern'], inc: 36, d: 'Your flag over the island, and wealthy guests.' },
   { k: 'casino', n: 'Casino', c: 16000, m: 15, need: ['roads', 'cottages', 'tower'], inc: 24, d: 'Locals play every day, and real captains can sail in and gamble their gold at your tables.' }];
 const BB = Object.fromEntries(BUILD.map(b => [b.k, b]));
-const worth = () => save.gold + SHOP.reduce((a, s) => a + (save.owned.includes(s.n) ? s.price : 0), 0) + UPG.reduce((a, u) => a + u.c.slice(0, lv(u.k)).reduce((x, y) => x + y, 0), 0) + (save.isle ? 5000 : 0);
+const worth = () => save.gold + (save.vault || 0) + SHOP.reduce((a, s) => a + (save.owned.includes(s.n) ? s.price : 0), 0) + UPG.reduce((a, u) => a + u.c.slice(0, lv(u.k)).reduce((x, y) => x + y, 0), 0) + (save.isle ? 5000 : 0);
 const canBuyIsle = () => worth() >= 6000 || SHOP.some(s => s.price >= 2600 && save.owned.includes(s.n)), built = k => !!(save.isle && save.isle.b.includes(k));
 const income = () => save.isle ? BUILD.reduce((a, b) => a + (built(b.k) ? b.inc || 0 : 0), 0) : 0, bankCap = () => income() * (built('store') ? 40 : 20);
 

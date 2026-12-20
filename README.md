@@ -51,6 +51,7 @@ Email sign-in is off by default, because Supabase's built-in sender only deliver
 | `decor.js` | Decorations you place on your island, and the big flag on its peak |
 | `room.js` | The casino interior: tables, dice, wheel, reels, cards |
 | `town.js` | Harbour Rest on foot, its people, and tying up at a quay |
+| `market.js` | Each townsperson's counter: goods, gear, the vault, maps, the daily order |
 | `casino.js` | Visiting and running casinos, betting |
 | `live.js` | Other captains' ships and people, waving, and chat |
 | `fleet.js` | One set of enemies for nearby captains: who runs each one, hits, handovers, islands and guests |
