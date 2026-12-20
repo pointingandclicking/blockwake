@@ -2,7 +2,7 @@
 /* Blockwake hall: walk through the door of an island's main building (manor, tavern or cottages) into a room its owner furnishes.
    Furniture in the hall is kept with the island's other decorations, at x past 500 quarter metres, where nothing outside is ever drawn */
 const Hall = (() => {
-  const K = { in: false }, O = new V3(0, 720, 0), X0 = 540, W2 = 7, D2 = 5, OAK = [.5, .32, .18], DARK = [.3, .19, .11], PLAST = [.92, .86, .74], GOLD = [.95, .74, .3], num = n => Math.round(n).toLocaleString();
+  const O = new V3(0, 720, 0), K = { in: false, O }, X0 = 540, W2 = 7, D2 = 5, OAK = [.5, .32, .18], DARK = [.3, .19, .11], PLAST = [.92, .86, .74], GOLD = [.95, .74, .3], num = n => Math.round(n).toLocaleString();
   const MAIN = ['manor', 'tavern', 'cottages'], USE = { sit: 1, song: 1, grog: 1, parrot: 1, bell: 1, gift: 1 };
   let g = null, items = null, E = null, back = null, bob = 0, seat = null, note = '';
   const ok = t => t && !t.ride && !t.deck && !t.relic && !t.feat && t.use !== 'launch' && t.use !== 'fire' && t.use !== 'range' && (t.r || .65) <= 1.8;
@@ -23,7 +23,7 @@ const Hall = (() => {
     g.add(new THREE.Mesh(geo(b), M.solid), new THREE.Mesh(geo(q), M.glow)); items = new THREE.Group(); g.add(items)
   }
   function furnish() { for (const m of [...items.children]) { items.remove(m); m.isInstancedMesh && m.dispose() } K.its = []; for (const q of list()) { const t = Decor.items[q[0]]; if (!ok(t)) continue; const x = (q[1] - X0) / 4, z = q[2] / 4, a = q[3] * TAU / 8, G_ = Decor.geoOf(q[0]); if (!G_) continue; const o = new THREE.Group(); o.position.set(x, 0, z); o.rotation.y = a; for (const [m, mt] of [[G_.s, M.solid], [G_.g, M.glow]]) if (m) o.add(new THREE.Mesh(m, mt)); (t.parts || []).forEach((d, n) => { const p = G_.parts[n]; if (!p) return; const e = new THREE.Group(); e.position.set(...d.p); for (const [m, mt] of [[p.s, M.solid], [p.g, M.glow]]) if (m) e.add(new THREE.Mesh(m, mt)); o.add(e) }); items.add(o); K.its.push({ t, x, z, a, q }) } }
-  K.enter = (E_, d) => { if (!g) build(); E = E_; back = d; g.visible = true; K.in = true; furnish(); seat = null; setScope(false); stopTune(); pl.use = false; pl.mode = 'room'; pl.p.set(0, 0, D2 - 1.2); pl.yaw = Math.PI; pl.pitch = -.05; pl.vy = 0; noise(500, 200, .25, .25); toast(mineE() ? `Your ${BB[d.k].n.toLowerCase()}. Press E by the fire to furnish it.` : `Welcome to ${owner(E_)} ${BB[d.k].n.toLowerCase()}`) };
+  K.isle = () => E && E.I.id; K.enter = (E_, d) => { if (!g) build(); E = E_; back = d; g.visible = true; K.in = true; furnish(); seat = null; setScope(false); stopTune(); pl.use = false; pl.mode = 'room'; pl.p.set(0, 0, D2 - 1.2); pl.yaw = Math.PI; pl.pitch = -.05; pl.vy = 0; noise(500, 200, .25, .25); toast(mineE() ? `Your ${BB[d.k].n.toLowerCase()}. Press E by the fire to furnish it.` : `Welcome to ${owner(E_)} ${BB[d.k].n.toLowerCase()}`) };
   K.leave = () => { K.in = false; seat = null; pl.mode = 'land'; pl.p.set(back.x, back.y + .05, back.z + .6); pl.yaw = 0; pl.vy = 0; if (g) g.visible = false; noise(500, 200, .25, .25) };
   // What E does here
   const tune = () => { const n = [0, 4, 7, 12, 7, 4, 0, -5], b = 220 + Math.random() * 60; n.forEach((s, i) => tone(b * 2 ** (s / 12), b * 2 ** (s / 12), .3, .12, 'triangle', i * .22, musB)) };

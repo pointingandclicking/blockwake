@@ -2,7 +2,7 @@
 /* Blockwake bank: a walk-in hall with a vault you can stand in, loans, savings bonds, and selling buildings or whole islands */
 Object.assign(save, { loan: null, bond: null });
 const Bank = (() => {
-  const K = { in: false }, O = new V3(0, 660, 0), num = n => Math.round(n).toLocaleString(), DAY = 864e5, BACK = .3, NEW_ = /find the function|does not exist|schema cache/i;
+  const O = new V3(0, 660, 0), K = { in: false, O }, num = n => Math.round(n).toLocaleString(), DAY = 864e5, BACK = .3, NEW_ = /find the function|does not exist|schema cache/i;
   const MARB = [.9, .88, .84], DARKM = [.2, .24, .3], GOLD = [.95, .74, .3], OAK = [.38, .22, .13], STEEL = [.56, .6, .66];
   let g = null, walls = [], folk = [], door, openK = 0, pile = null, pileN = -1, back = null, t = 0, bob = 0, sure = '', coins = [];
   const skip = n => { if (typeof Net !== 'undefined') Net.skip(n) }, say = s => { Market.line = s; setT('portMsg', s) };
