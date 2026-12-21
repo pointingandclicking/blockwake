@@ -408,7 +408,7 @@ function camera(dt) {
 let ni = 0, last = 0, barrelT = 12, slowN = 0;
 function step(dt) {
   clock += dt; seaT += dt; calm = mode === 'yard' ? lerp(calm, .3, dt * 3) : lerp(calm, mode === 'sea' ? seaState() : 1, dt * .5); wind.a += Math.sin(clock * .02) * dt * .012;
-  Sound.step(dt); Musket.step(dt); Lands.step(dt); Bots.step(dt); Standing.step(dt); Homes.step(dt); Harbour.step(dt); stepDown(dt); if (mode === 'sea') { Crew.step(dt); Outposts.step(dt); Fishing.step(dt); gearLook() } Outposts.sloop(dt);
+  Sound.step(dt); Musket.step(dt); Lands.step(dt); Bots.step(dt); Standing.step(dt); Homes.step(dt); Harbour.step(dt); King.step(dt); stepDown(dt); if (mode === 'sea') { Crew.step(dt); Outposts.step(dt); Fishing.step(dt); gearLook() } Outposts.sloop(dt);
   if (mode === 'sea' && pl.mode === 'room') { if (!modal) Room.walk(dt); stepIsle(dt); stepWorks(dt); pl.use = false; if (window.Live) Live.step(dt); return stepParts(dt) }
   stepTown(dt); stepFlags(dt); Flags.step(); Decor.step(dt); if (window.Show) Show.step(dt); if (window.Live && mode !== 'title') { Live.step(dt); Live.sky(dt) }
   if (mode === 'sea' || mode === 'lost') {

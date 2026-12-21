@@ -14,12 +14,13 @@ const Standing = (() => {
   K.payK = () => ({ commodore: 2.5, lord: 3 })[cr()] || 1;
   K.crownTrigger = () => K.outlaw() ? 1 : K.crownAt('ally') ? 3 : 2;
   K.pirateFriend = () => K.brethAt('buccaneer');
-  K.fenceK = () => { const k = K.brethAt('captain') ? 1.4 : K.brethAt('buccaneer') ? 1.25 : 0; return k && typeof Homes !== 'undefined' && Homes.hideout() ? k + .15 : k };
+  K.fenceK = () => { const k = K.brethAt('captain') ? 1.4 : K.brethAt('buccaneer') ? 1.25 : 0; const kk = k && typeof Homes !== 'undefined' && Homes.hideout() ? k + .15 : k; return kk && typeof King !== 'undefined' ? kk + King.fenceK() : kk };
 
   /* ---------- titles beside names ---------- */
   const titleOf = (c, b) => { const ci = CR.indexOf(c), bi = BR.indexOf(b); if (c === 'outlaw' && bi < 1) return { t: 'Outlaw', c: '#ff8a78' }; if (ci >= 2 && ci - 1 >= bi) return { t: CT[c], c: '#8fb4ff' }; if (bi >= 1) return { t: BT[b], c: '#ff9b6a' }; return null };
+  K.ranksOf = name => { if (on() && name === Net.name() && sv) return [sv.crown_rank, sv.breth_rank]; const r = names.get(name); if (!r) { K.title(name); return null } return r.r };
   K.rankOf = name => { if (on() && name === Net.name() && sv) return sv.crown_rank; const r = names.get(name); if (!r) { K.title(name); return null } return r.r[0] };
-  K.title = name => { if (!name) return null; if (on() && name === Net.name() && sv) return titleOf(sv.crown_rank, sv.breth_rank); const r = names.get(name); if (!r || performance.now() / 1000 - r.t > 90) want.add(name); return r ? titleOf(r.r[0], r.r[1]) : null };
+  K.title = name => { if (!name) return null; if (typeof King !== 'undefined' && King.is(name)) return King.title(name); if (on() && name === Net.name() && sv) return titleOf(sv.crown_rank, sv.breth_rank); const r = names.get(name); if (!r || performance.now() / 1000 - r.t > 90) want.add(name); return r ? titleOf(r.r[0], r.r[1]) : null };
   let askT = 2; async function ask() { if (!want.size || typeof Net === 'undefined' || !Net.call) return; const l = [...want].slice(0, 60); want.clear(); try { const r = await Net.call('ranks_of', { p_names: l }); for (const n of l) names.set(n, { r: r && r[n] || ["neutral", "deckhand"], t: performance.now() / 1000 }); if (window.Live) for (const p of Live.peers.values()) if (l.includes(p.name)) Live.paint(p) } catch (e) { } }
 
   /* ---------- deeds ---------- */
