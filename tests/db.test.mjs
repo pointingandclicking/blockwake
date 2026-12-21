@@ -8,7 +8,7 @@ await db.exec(`create role anon; create role authenticated; create schema auth; 
 await db.exec(`create schema realtime; create table realtime.messages (id uuid default gen_random_uuid(), n bigserial, topic text, extension text, payload jsonb, event text, private boolean); alter table realtime.messages enable row level security;
   create function realtime.topic() returns text language sql stable as $$ select nullif(current_setting('realtime.topic', true), '') $$; create function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void language sql as $$ insert into realtime.messages (payload, event, topic, private, extension) values (payload, event, topic, private, 'broadcast') $$;
   grant usage on schema realtime to anon, authenticated; grant select, insert on realtime.messages to authenticated; grant usage on all sequences in schema realtime to authenticated;`);
-for (const f of ['0001_blockwake', '0002_casinos', '0003_blackjack', '0004_online', '0005_live', '0006_isles', '0007_showpieces', '0008_trade', '0009_deeds', '0010_casino_limits', '0011_casino_vaults', '0012_table_limits', '0013_standing']) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'));
+for (const f of ['0001_blockwake', '0002_casinos', '0003_blackjack', '0004_online', '0005_live', '0006_isles', '0007_showpieces', '0008_trade', '0009_deeds', '0010_casino_limits', '0011_casino_vaults', '0012_table_limits', '0013_standing', '0014_homes']) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'));
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 async function as(n, sql, args = []) { await db.exec(`select set_config('test.uid', '${n ? id(n) : ''}', false); set role ${n ? 'authenticated' : 'anon'}`); try { return (await db.query(sql, args)).rows } finally { await db.exec('reset role') } }
 const call = async (n, fn, ...a) => Object.values((await as(n, `select public.${fn}(${a.map((_, i) => '$' + (i + 1))})`, a))[0])[0];
@@ -81,6 +81,20 @@ test('standing and ranks are worked out on the server from capped deeds', async 
   for (let i = 0; i < 4; i++) await call(6, 'record_deed', 'prey', 1000); s = await call(6, 'record_deed', 'prey', 1000); assert.equal(s.breth_rank, 'buccaneer'); assert.equal(s.crown_rank, 'outlaw');
   const nm = async i => (await db.query('select name from public.captains where id = $1', [id(i)])).rows[0].name, r = await call(1, 'ranks_of', [await nm(5), await nm(6), 'Nobody']); assert.equal(Object.keys(r).length, 2); assert.deepEqual(Object.values(r).map(x => x.join()).sort(), ['ally,deckhand', 'outlaw,buccaneer']);
   await assert.rejects(call(5, 'record_deed', 'gold', 5), /Unknown deed/);
+});
+test('homes: rank-checked purchase, land tax from the vault, repossession with refund, hideout raids', async () => {
+  await assert.rejects(call(7, 'buy_home', 0), /Only Lords/); await assert.rejects(call(7, 'buy_home', 9), /Only Pirate Lords/);
+  await db.query("insert into public.standing (captain, crown_rank) values ($1, 'lord') on conflict (captain) do update set crown_rank = 'lord'", [id(7)]); await db.query("insert into public.standing (captain, breth_rank) values ($1, 'pirate_lord') on conflict (captain) do update set breth_rank = 'pirate_lord'", [id(8)]);
+  let h = await call(7, 'buy_home', 2); assert.equal(h.plot, 2); await assert.rejects(call(7, 'buy_home', 3), /already have a home/); await assert.rejects(call(8, 'buy_home', 2), /Only Lords/);
+  assert.equal(await call(7, 'home_vault', 40000), 40000); await assert.rejects(call(7, 'home_vault', -50000), /can’t do that/);
+  await db.query("update public.homes set paid_through = now() - interval '2 days 1 hour' where plot = 2"); let r = await call(7, 'home_settle', 0); assert.equal(r.days, 2); assert.equal(r.from_vault, 30000); assert.equal(r.from_purse, 0); assert.equal(r.behind, 1); /* three days due (today included), two covered by the vault */
+  r = await call(7, 'home_settle', 20000); assert.equal(r.days, 1); assert.equal(r.from_vault, 10000); assert.equal(r.from_purse, 5000); assert.equal(r.behind, 0); assert.equal((await call(7, 'home_settle', 99999)).days, 0);
+  await call(7, 'home_deco', '3,560,4,0;5,520,-8,2'); const l = await call(1, 'homes_list'); assert.equal(l.length, 16); assert.equal(l.find(x => x.plot === 2).deco, '3,560,4,0;5,520,-8,2'); await assert.rejects(call(7, 'home_deco', '<script>'), /check/);
+  await call(7, 'home_vault', 7000); await db.query("update public.homes set paid_through = now() - interval '4 days' where plot = 2"); await call(1, 'homes_list'); h = await call(7, 'my_home'); assert.equal(h.plot, null); assert.equal(h.refund, 257000);
+  h = await call(8, 'buy_home', 12); assert.equal(h.plot, 12); await call(8, 'home_vault', 100000); await assert.rejects(call(8, 'home_raid', true), /No raid is due/);
+  await db.query("update public.homes set last_raid = now() - interval '3 days 2 hours' where plot = 12"); h = await call(8, 'my_home'); assert.ok(h.raids >= 0 && h.raids <= 3); assert.equal(h.vault + h.raid_lost, 100000);
+  await db.query("update public.homes set last_raid = now() - interval '21 hours' where plot = 12"); const v0 = (await call(8, 'my_home')).vault; assert.equal(await call(8, 'home_raid', false), Math.floor(v0 / 10)); assert.equal(await call(8, 'home_guards', 3) !== null, true);
+  assert.equal(await call(8, 'leave_home'), v0 - Math.floor(v0 / 10)); assert.equal((await call(8, 'my_home')).plot, null);
 });
 test('online list: public names only, expires, and can be switched off', async () => {
   await call(1, 'beat', 'casino', true); await call(2, 'beat', 'nonsense', true); let w = await call(0, 'who_online'); assert.equal(w.count, 2); assert.deepEqual(Object.keys(w.captains[0]).sort(), ['crew', 'doing', 'name']); assert.deepEqual(w.captains.map(c => c.doing).sort(), ['casino', 'sea']);
