@@ -65,11 +65,15 @@ const Lands = (() => {
   rect(A, CW[0], CW[1], CW[2], CW[1] + 3, HILL + 10, 26); rect(A, CW[0], CW[3] - 3, CW[2], CW[3], HILL + 10, 26); rect(A, CW[0], CW[1], CW[0] + 3, CW[3], HILL + 10, 26); rect(A, CW[2] - 3, CW[1], CW[2], CW[3], HILL + 10, 26);
   rect(A, -4, CW[1], 4, CW[1] + 3, HILL, 25); for (const [x, z] of [[CW[0], CW[1]], [CW[2], CW[1]], [CW[0], CW[3]], [CW[2], CW[3]]]) disc(A, x, z, 5, HILL + 15, 26); for (const x of [-7.5, 7.5]) disc(A, x, CW[1] + 1, 3.5, HILL + 14, 26);
   rect(A, -14, 8, 14, 30, HILL + 21, 26); disc(A, 0, 19, 6, HILL + 31, 26); rect(A, -30, -9, 30, 5, HILL, 30, false); rect(A, -26, -6, -6, 2, HILL, 25); rect(A, 6, -6, 26, 2, HILL, 25); rect(A, -4, -9, 4, 8, HILL, 29);
+  /* eight estates on the hill either side of the castle: walled gardens, a gate on the south side, a stone manor at the back */
+  const EST = []; for (const [x0, x1] of [[-94, -72], [-70, -48], [48, 70], [72, 94]]) for (const [z0, z1] of [[-18, 12], [18, 48]]) EST.push({ x0, x1, z0, z1 });
+  EST.sort((a, b) => a.x0 - b.x0 || a.z0 - b.z0); for (const e of EST) { const cx = (e.x0 + e.x1) / 2; rect(A, e.x0, e.z0, e.x1, e.z1, HILL, 10); for (const [a0, b0, a1, b1] of [[e.x0, e.z0, cx - 2, e.z0 + 1], [cx + 2, e.z0, e.x1, e.z0 + 1], [e.x0, e.z0, e.x0 + 1, e.z1], [e.x1 - 1, e.z0, e.x1, e.z1], [e.x0, e.z1 - 1, e.x1, e.z1]]) rect(A, a0, b0, a1, b1, HILL + 1, 30); rect(A, cx - 1.5, e.z0, cx + 1.5, e.z1 - 14, HILL, 25); rect(A, e.x0 + 3, e.z1 - 14, e.x1 - 3, e.z1 - 2, HILL + 9, 26); e.door = [A.x + cx, A.z + e.z1 - 14.7]; e.sign = [A.x + cx + 2.6, A.z + e.z0 + 1.6]; e.cx = cx }
+
   /* the lighthouse on the western headland, and guard towers along the cliffs */
   const LH = [-166, coast(-166) + 10]; disc(A, LH[0], LH[1], 4.2, Math.round(hAt(A, LH[0], LH[1] + 6) + 26), 21);
   const TOWERS = [-112, 112, 168].map(u => [u, coast(u) + 7]).filter(([u, v]) => hAt(A, u, v) > 5); for (const [u, v] of TOWERS) disc(A, u, v, 3.6, hAt(A, u, v) + 12, 26);
   /* trees in the hills and the castle gardens */
-  each(A, (u, v, q) => { const k = A.k[q], h = A.h[q]; if ((k === 10 || k === 14) && h > 6 && vn(u * .7 + 3, v * .7) > (v > 60 ? .9 : .94) && !(Math.abs(u) < 95 && v < 45 && v > -92)) trees.push({ x: A.x + u, y: h, z: A.z + v, s: .9 + vn(u, v) * .7, r: u * v, pine: k === 14, gone: 0, I: A }) });
+  each(A, (u, v, q) => { const k = A.k[q], h = A.h[q]; if ((k === 10 || k === 14) && h > 6 && vn(u * .7 + 3, v * .7) > (v > 60 ? .9 : .94) && !(Math.abs(u) < 95 && v < 50 && v > -92)) trees.push({ x: A.x + u, y: h, z: A.z + v, s: .9 + vn(u, v) * .7, r: u * v, pine: k === 14, gone: 0, I: A }) });
   for (const [x, z] of [[-30, 10], [-30, 26], [30, 10], [30, 26], [-26, 34], [26, 34]]) trees.push({ x: A.x + x, y: HILL, z: A.z + z, s: 1.1, r: x * z, pine: 0, gone: 0, I: A });
 
   /* ===================== BLACKWATER ROOKERY ===================== */
@@ -85,6 +89,8 @@ const Lands = (() => {
   wet(B, -8, -44.5, -4, -40, 2); wet(B, 4, -50.5, 8, -46, 2); wet(B, -2, -20, 2, -16, 0);
   const SHACKS = []; for (const [x, z, w, d] of [[-32, -26, 6, 4], [-24, -26, 5, 4], [-16, -26, 6, 4], [10, -26, 6, 4], [18, -26, 5, 4], [34, -28, 5, 4], [-44, -29, 4, 3], [-6, -14, 7, 5], [12, -10, 6, 5], [-22, -6, 6, 6], [20, 4, 7, 5], [-12, 8, 6, 6]]) { const g = Math.max(2, hAt(B, x + w / 2, z + d / 2)), hh = Math.round(g + 3 + vn(x, z) * 2); rect(B, x, z, x + w, z + d, hh, vn(z, x) > .55 ? 1 : 31); SHACKS.push([x, z, x + w, z + d, g, hh]) }
   const WRECK = [22, 22]; rect(B, WRECK[0] - 4, WRECK[1] - 12, WRECK[0] + 4, WRECK[1] + 12, Math.max(9, hAt(B, WRECK[0], WRECK[1]) + 7), 1); rect(B, WRECK[0] - 1.5, WRECK[1] - 14, WRECK[0] + 1.5, WRECK[1] - 12, hAt(B, WRECK[0], WRECK[1] - 13) + 1, 31);
+  /* eight hideouts on stilts round the lagoon, each with a berth on the outside */
+  const HID = [0, .35, .7, 1.05, 1.4, 1.75, -1.3, -1.65].map(a => { const r = 66, cx = Math.sin(a) * r, cz = Math.cos(a) * r, ox = Math.sin(a), oz = Math.cos(a); rect(B, cx - 4.5, cz - 4.5, cx + 4.5, cz + 4.5, 3, 31); const sx = cx + ox * 1.8, sz = cz + oz * 1.8; rect(B, sx - 2.5, sz - 2.5, sx + 2.5, sz + 2.5, 7, 1); const dx = cx - ox * 3.6, dz = cz - oz * 3.6; wet(B, cx + ox * 4.5 - 1, cz + oz * 4.5 - 1, cx + ox * 4.5 + 1, cz + oz * 4.5 + 1, 0); return { a, cx, cz, ox, oz, sx, sz, door: [B.x + sx - ox * 2.9, B.z + sz - oz * 2.9], sign: [B.x + dx + oz * 2, B.z + dz - ox * 2] } });
   for (const I of [A, B]) treeMesh(I);
   seaU.isl.value[MAIN].set(A.x, A.z - 60, 150); seaU.isl.value[ROOK].set(B.x, B.z, 60);
 
@@ -207,6 +213,6 @@ const Lands = (() => {
     if (!seenA && dA < 520) { seenA = save.seenSov = true; toast('Port Sovereign, seat of the Crown of Valemont. Notices on the quay tell its story. Press E beside one to read it.'); SFX.horn() }
     if (!seenB && dB < 200) { seenB = true; B.seen = true; toast('Out of the fog: Blackwater Rookery, haven of the Brethren of the Coast. Mind the reefs, and mind your purse.') }
   };
-  K.at = { main: A, rook: B };
+  K.at = { main: A, rook: B }; K.EST = EST; K.HID = HID; K.hAt = hAt;
   return K
 })();

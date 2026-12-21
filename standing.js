@@ -14,7 +14,7 @@ const Standing = (() => {
   K.payK = () => ({ commodore: 2.5, lord: 3 })[cr()] || 1;
   K.crownTrigger = () => K.outlaw() ? 1 : K.crownAt('ally') ? 3 : 2;
   K.pirateFriend = () => K.brethAt('buccaneer');
-  K.fenceK = () => K.brethAt('captain') ? 1.4 : K.brethAt('buccaneer') ? 1.25 : 0;
+  K.fenceK = () => { const k = K.brethAt('captain') ? 1.4 : K.brethAt('buccaneer') ? 1.25 : 0; return k && typeof Homes !== 'undefined' && Homes.hideout() ? k + .15 : k };
 
   /* ---------- titles beside names ---------- */
   const titleOf = (c, b) => { const ci = CR.indexOf(c), bi = BR.indexOf(b); if (c === 'outlaw' && bi < 1) return { t: 'Outlaw', c: '#ff8a78' }; if (ci >= 2 && ci - 1 >= bi) return { t: CT[c], c: '#8fb4ff' }; if (bi >= 1) return { t: BT[b], c: '#ff9b6a' }; return null };
