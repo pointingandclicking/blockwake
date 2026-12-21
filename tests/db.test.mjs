@@ -8,7 +8,7 @@ await db.exec(`create role anon; create role authenticated; create schema auth; 
 await db.exec(`create schema realtime; create table realtime.messages (id uuid default gen_random_uuid(), n bigserial, topic text, extension text, payload jsonb, event text, private boolean); alter table realtime.messages enable row level security;
   create function realtime.topic() returns text language sql stable as $$ select nullif(current_setting('realtime.topic', true), '') $$; create function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void language sql as $$ insert into realtime.messages (payload, event, topic, private, extension) values (payload, event, topic, private, 'broadcast') $$;
   grant usage on schema realtime to anon, authenticated; grant select, insert on realtime.messages to authenticated; grant usage on all sequences in schema realtime to authenticated;`);
-for (const f of ['0001_blockwake', '0002_casinos', '0003_blackjack', '0004_online', '0005_live', '0006_isles', '0007_showpieces', '0008_trade', '0009_deeds', '0010_casino_limits', '0011_casino_vaults', '0012_table_limits']) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'));
+for (const f of ['0001_blockwake', '0002_casinos', '0003_blackjack', '0004_online', '0005_live', '0006_isles', '0007_showpieces', '0008_trade', '0009_deeds', '0010_casino_limits', '0011_casino_vaults', '0012_table_limits', '0013_standing']) await db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'));
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 async function as(n, sql, args = []) { await db.exec(`select set_config('test.uid', '${n ? id(n) : ''}', false); set role ${n ? 'authenticated' : 'anon'}`); try { return (await db.query(sql, args)).rows } finally { await db.exec('reset role') } }
 const call = async (n, fn, ...a) => Object.values((await as(n, `select public.${fn}(${a.map((_, i) => '$' + (i + 1))})`, a))[0])[0];
@@ -69,6 +69,18 @@ test('owners set their own table limits, only lower than the vault allows', asyn
   await assert.rejects(call(18, 'play', c.id, 'dice', 20, 'over'), /smallest bet at this table is 50/); await assert.rejects(call(18, 'play', c.id, 'dice', 101, 'over'), /takes on that bet is 100/); assert.ok((await call(18, 'play', c.id, 'dice', 100, 'over')).roll);
   await assert.rejects(call(18, 'play', c.id, 'wheel', 4, 'red'), /smallest bet at this table is 5/); assert.ok((await call(18, 'play', c.id, 'wheel', 200, 'red')).roll);
   await assert.rejects(call(18, 'set_table_limits', { dice: [5, 10] }), /don't have/); await call(17, 'set_table_limits', {}); assert.equal((await call(17, 'my_casino')).limits.dice, 5000);
+});
+test('standing and ranks are worked out on the server from capped deeds', async () => {
+  assert.equal((await call(5, 'my_standing')).crown_rank, 'neutral');
+  for (let i = 0; i < 3; i++) await call(5, 'record_deed', 'marque', 0); let s = await call(5, 'my_standing'); assert.equal(s.crown_rank, 'ally'); assert.equal(s.crown, 9); assert.equal(s.breth, -6);
+  for (let i = 0; i < 3; i++) await call(5, 'record_deed', 'marque', 0); await assert.rejects(call(5, 'record_deed', 'marque', 0), /counted enough/);
+  await db.exec("update public.feats set at = now() - interval '2 hours'"); for (let i = 0; i < 4; i++) await call(5, 'record_deed', 'marque', 0); s = await call(5, 'record_deed', 'escort', 0); assert.equal(s.contracts, 11); assert.equal(s.crown_rank, 'commodore');
+  s = await call(5, 'record_deed', 'donate', 120000); assert.equal(s.donated, 120000); assert.equal(s.crown_rank, 'commodore'); await assert.rejects(call(5, 'record_deed', 'donate', 10), /1,000 gold or more/);
+  await db.exec("update public.standing set contracts = 25"); s = await call(5, 'record_deed', 'fort', 0); assert.equal(s.crown_rank, 'lord');
+  s = await call(5, 'record_deed', 'prey', 999999); assert.equal(s.plunder, 20000); assert.equal(s.crown_rank, 'ally'); /* piracy in the last week costs you commodore and above */
+  for (let i = 0; i < 4; i++) await call(6, 'record_deed', 'prey', 1000); s = await call(6, 'record_deed', 'prey', 1000); assert.equal(s.breth_rank, 'buccaneer'); assert.equal(s.crown_rank, 'outlaw');
+  const nm = async i => (await db.query('select name from public.captains where id = $1', [id(i)])).rows[0].name, r = await call(1, 'ranks_of', [await nm(5), await nm(6), 'Nobody']); assert.equal(Object.keys(r).length, 2); assert.deepEqual(Object.values(r).map(x => x.join()).sort(), ['ally,deckhand', 'outlaw,buccaneer']);
+  await assert.rejects(call(5, 'record_deed', 'gold', 5), /Unknown deed/);
 });
 test('online list: public names only, expires, and can be switched off', async () => {
   await call(1, 'beat', 'casino', true); await call(2, 'beat', 'nonsense', true); let w = await call(0, 'who_online'); assert.equal(w.count, 2); assert.deepEqual(Object.keys(w.captains[0]).sort(), ['crew', 'doing', 'name']); assert.deepEqual(w.captains.map(c => c.doing).sort(), ['casino', 'sea']);
