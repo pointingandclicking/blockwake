@@ -47,7 +47,7 @@ function setScope(on) {
 const ITEMS = [{ n: 'Cutlass' }, { n: 'Pistol' }, { n: 'Shovel' }, { n: 'Concertina' }, { n: 'Spyglass' }, { n: 'Banana' }];
 const glassUp = () => pl.scope && (pl.mode === 'helm' || pl.mode === 'gun' || ITEMS[pl.item].n === 'Spyglass');
 const baseFov = () => innerWidth < innerHeight ? 74 : 62;
-function scopeCam() { const want = !pl.scope || mode !== 'sea' ? baseFov() : glassUp() ? pl.scF : ITEMS[pl.item].n === 'Pistol' ? 42 : baseFov(); const f = lerp(cam.fov, want, .3); if (Math.abs(f - cam.fov) > .02) { cam.fov = f; cam.updateProjectionMatrix() } }
+function scopeCam() { const want = !pl.scope || mode !== 'sea' ? baseFov() : glassUp() ? pl.scF : ITEMS[pl.item].n === 'Pistol' ? 42 : ITEMS[pl.item].n === 'Musket' && save.gear.musket ? 24 : baseFov(); const f = lerp(cam.fov, want, .3); if (Math.abs(f - cam.fov) > .02) { cam.fov = f; cam.updateProjectionMatrix() } }
 // Where to aim so shot and ship arrive together
 function leadOn() { let best = null, bd = .22; const o = cam.position, dir = cam.getWorldDirection(new V3()); for (const S of foes) { if (S.gone) continue; const d = Math.hypot(S.x - o.x, S.z - o.z); if (d > 190) continue; const a = Math.abs(angd(Math.atan2(S.x - o.x, S.z - o.z), Math.atan2(dir.x, dir.z))); if (a < bd) { bd = a; const t = d / 54; best = { S, d, p: new V3(S.x + Math.sin(S.h) * S.v * t, S.y + S.draft + .8, S.z + Math.cos(S.h) * S.v * t) } } } return best }
 

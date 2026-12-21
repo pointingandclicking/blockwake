@@ -35,6 +35,7 @@ function handView(dt) {
   const on = mode === 'sea' && onFoot() && !glassUp(); vm.visible = on; if (!on) { shown = -1; return } if (dt <= 0) return; const carry = !!pl.carry, it = carry ? 'Chest' : ITEMS[pl.item].n; if (shown !== it) { shown = it; eq = 0; act = null } eq = Math.min(1, eq + dt * 3.6); if (act && (act.t += dt / act.d) >= 1) act = null; const t = act ? act.t : 0, A = k => act && act.k === k;
   for (const k of ['Cutlass', 'Pistol', 'Shovel', 'Spyglass', 'Banana']) ITEM[k].visible = it === k; ITEM.Harpoon.visible = it === 'Harpoon' && Harp.ready(); const con = it === 'Concertina'; ITEM.SideR.visible = ITEM.SideL.visible = con; PLEAT.forEach(p => p.visible = con); ITEM.Ball.visible = !!A('reload') && t > .14 && t < .72;
   const P = carry ? [[.385, -.3, -.66, .2, .25, .35], [-.385, -.3, -.66, .2, -.25, -.35]] : POSE[it], r = P[0].slice(), l = P[1] ? P[1].slice() : [-.34, -.85, -.35, .3, .3, 0]; let snap = 16, ads = pl.scope && it === 'Pistol' && !reloading();
+  if (it === 'Musket') { if (pl.scope && Musket.ready()) { r[0] = 0; r[1] = -.122; r[2] = -.1; r[3] = 0; r[4] = 0; l[0] = 0; l[1] = -.16; l[2] = -.55 } const kk = Musket.kick(); if (kk > 0) { r[3] += kk * kk * .9; r[2] += kk * .14; snap = 40 } if (Musket.loading() && kk <= 0) { r[3] += .7; r[1] -= .1; r[0] += .05 } }
   if (it === 'Pistol') {
     if (ads) { r[0] = .0; r[1] = -.118; r[2] = -.42; r[3] = 0; r[4] = 0 } if (A('shot')) { const k = (1 - t) ** 2 * Math.min(1, t * 14); r[3] += k * .75; r[2] += k * .1; r[1] += k * .05; snap = 40 }
     if (reloading()) { const u = seg(t, 0, .14) * (1 - seg(t, .8, .96)), ram = t > .36 && t < .7 ? Math.abs(Math.sin((t - .36) / .34 * Math.PI * 3)) : 0; r[0] = lerp(r[0], .1, u); r[1] = lerp(r[1], -.25, u); r[2] = lerp(r[2], -.42, u); r[3] = lerp(r[3], .95, u); r[4] = lerp(r[4], .28, u); r[5] = lerp(r[5], .22, u); r[3] += bump(t, .8, .94) * -.25; const v = seg(t, .1, .3) * (1 - seg(t, .7, .84)); l[0] = lerp(-.3, .0, v); l[1] = lerp(-.75, .2 - ram * .07, v); l[2] = lerp(-.35, -.74 + ram * .05, v); l[3] = lerp(.3, -1.75, v); l[4] = lerp(.3, -.35, v); snap = 22 }
@@ -68,6 +69,7 @@ function useItem() {
   } else if (it === 'Shovel') { cdI = clock + .62; doAct('dig', .62); setTimeout(() => { if (!onFoot() || ITEMS[pl.item].n !== 'Shovel') return; const a = action(); a && /^Dig/.test(a.l) ? a.f() : SFX.dig() }, 260) }
   else if (it === 'Harpoon') Harp.throw();
   else if (it === 'Rod') { cdI = clock + .45; Fishing.use() }
+  else if (it === 'Musket') Musket.use();
   else if (it === 'Spyglass') { cdI = clock + .2; setScope(!pl.scope) }
   else if (it === 'Banana') { if (save.food > 0) { if (pl.hp >= 100) { toast('You’re not hungry'); cdI = clock + 1; return } save.food--; cdI = clock + 1.25; doAct('eat', 1.2); for (const ms of [380, 720]) setTimeout(() => noise(900, 400, .1, .25), ms); setTimeout(() => pl.hp = Math.min(100, pl.hp + 40), 800) } else { cdI = clock + 1; toast('No bananas left. Palm trees have them.') } }
 }
