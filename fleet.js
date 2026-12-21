@@ -72,7 +72,7 @@ window.Fleet = (() => {
   function share() { // twice a second: who should be running what
     for (const [k, t] of tomb) if (clock - t > 60) tomb.delete(k); const ps = peers().filter(act_), tags = [Live.tag || '', ...ps.map(p => p.tag)].sort(), n = tags.length, mineK = tags.indexOf(Live.tag || ''), cap = 9 + 3 * (n - 1);
     for (const S of [...foes]) {
-      if (S.rip || S.gone && S.slot == null && !S.once) { remove(S); continue } if (S.gone || S.gh || S.dead) continue; const dm = Math.hypot(S.x - me.x, S.z - me.z), q = nearest(S, 640), slot = S.slot == null || S.slot % n === mineK;
+      if (S.bot) continue; if (S.rip || S.gone && S.slot == null && !S.once) { remove(S); continue } if (S.gone || S.gh || S.dead) continue; const dm = Math.hypot(S.x - me.x, S.z - me.z), q = nearest(S, 640), slot = S.slot == null || S.slot % n === mineK;
       if (!q) { if (S.slot == null && !S.once && dm > 560 && foes.length > 9) remove(S); continue } if (q.d > 500 && dm > 500 && !S.tok && !S.thief && !S.seek && !slot) { S.gone = true; S.g.visible = false; S.back = clock + 20; if (S.id) { tomb.set(S.id, clock); G.delete(S.id); S.id = null } continue }
       if (busy(S) || S.seek && !S.rq) continue; if (S.rq && clock - S.rqAt < 2.5 && Live.peers.has(S.rq.tag)) { give(S, S.rq); S.rq = null; continue } const held = clock - (S.got || -99); if (held < 5) continue;
       if (!S.tok) { if (q.d < dm - 40 && q.d < 380) give(S, q.p) } else if (held > 11 && S.ag) { const [t, w] = Object.entries(S.ag).sort((a, b) => b[1] - a[1])[0], p = Live.peers.get(t); S.ag = null; S.got = clock - 5; if (w > 2 && p && act_(p) && dist(p, S) < 190 && Math.random() < .7) give(S, p) }
