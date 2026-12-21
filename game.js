@@ -36,7 +36,7 @@ const lamp = new THREE.PointLight(0xffc870, 0, 34, 1.6); scene.add(lamp);
 const WAVES = [[.8, .6, .105, .34, .95], [-.5, .86, .16, .2, 1.25], [.98, -.17, .23, .12, 1.6], [-.2, -.98, .05, .5, .62]];
 let seaT = 0, calm = 1;
 const waveH = (x, z) => { let h = 0; for (const w of WAVES) h += Math.sin((x * w[0] + z * w[1]) * w[2] + seaT * w[4]) * w[3]; let a = 1; for (const i of seaU.isl.value) a = Math.min(a, Math.max(0, (Math.hypot(x - i.x, z - i.y) - i.z) / 50)); return h * calm * (.28 + .72 * a) };
-const islands = [], NI = 14, FORT = 13, SHIPS = 4;
+const islands = [], NI = 16, FORT = 13, SHIPS = 4, LANDK = {}; /* LANDK: extra ground kinds the mainland and the Rookery add */
 const f2 = n => Number(n).toFixed(4);
 const dryU = [...Array(SHIPS)].map(() => new THREE.DataTexture(new Uint8Array(4), 1, 1));
 const seaU = { t: { value: 0 }, calm: { value: 1 }, sunDir: { value: new V3(0, 1, 0) }, deep: { value: new THREE.Color() }, shoal: { value: new THREE.Color() }, sky: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, fogR: { value: new THREE.Vector2(140, 480) }, isl: { value: [...Array(NI)].map(() => new V3(0, 0, 1)) }, inv: { value: [...Array(SHIPS)].map(() => new THREE.Matrix4()) }, on: { value: new Array(SHIPS).fill(0) } };
@@ -113,6 +113,7 @@ function meshIsland(I, rows) {
   const b = bucket(), g = bucket(), o = [x - n / 2 * CELL, z - n / 2 * CELL], H_ = (i, j) => i < 0 || j < 0 || i >= n || j >= n ? -6 : h0[j * n + i];
   for (let j = j0; j < Math.min(n, j0 + rows); j++) for (let i = 0; i < n; i++) {
     const h = H_(i, j); if (h < -5) continue; const k = I.k[j * n + i], X = o[0] + i * CELL, Z = o[1] + j * CELL, E = X + CELL, F = Z + CELL, s = .93 + vn(i * 3.1, j * 3.1) * .1, c = [s, s, s];
+    const LK_ = k >= 23 ? LANDK[k] : null; if (LK_) { poly(b, [[X, h, F], [E, h, F], [E, h, Z], [X, h, Z]], LK_.t, LK_.tc.map(q => q * s), X + .7, h - 1, Z + .7); for (const [a, e, A, Bq] of [[1, 0, [E, F], [E, Z]], [-1, 0, [X, Z], [X, F]], [0, 1, [X, F], [E, F]], [0, -1, [E, Z], [X, Z]]]) { const lo = H_(i + a, j + e); for (let y = Math.max(lo, -5); y < h; y++) { const top = y === h - 1 && LK_.s1 != null, sc = top ? LK_.sc1 : LK_.sc, dk = (y < 0 ? .7 : 1) * s * (LK_.band && (y >> 1) % 2 ? .9 : 1); poly(b, [[A[0], y, A[1]], [Bq[0], y, Bq[1]], [Bq[0], y + 1, Bq[1]], [A[0], y + 1, A[1]]], top ? LK_.s1 : LK_.s, [sc[0] * dk, sc[1] * dk, sc[2] * dk], X + .75, y + .5, Z + .75) } } continue }
     const tt = k === 19 ? 18 : k === 20 ? 17 : k === 21 ? 0 : k === 22 ? 8 : k, tc = K_ && k === 11 && K_.sand ? K_.sand.map(q => q * s) : k === 0 ? RGB[0].map(q => q * s) : k === 22 ? [1, .85, .4] : c;
     if (K_ && (k === 10 || k === 14) && K_.grass) poly(b, [[X, h, F], [E, h, F], [E, h, Z], [X, h, Z]], 14, K_.grass.map(q => q * s), X + .7, h - 1, Z + .7); else poly(k === 22 || k === 19 ? g : b, [[X, h, F], [E, h, F], [E, h, Z], [X, h, Z]], tt, k === 19 ? [1.4, .9, .5] : tc, X + .7, h - 1, Z + .7);
     for (const [a, e, A, Bq] of [[1, 0, [E, F], [E, Z]], [-1, 0, [X, Z], [X, F]], [0, 1, [X, F], [E, F]], [0, -1, [E, Z], [X, Z]]]) {
@@ -308,7 +309,7 @@ function stepCrates(dt) { for (const c of crates) { const y = waveH(c.x, c.z); c
 let loot = [];
 const stow = (n, v) => { if (n === 'Storm chest' && loot.length < holdMax()) jobHit('storm'); if (loot.length >= holdMax()) return false; loot.push({ n, v }); toast(`${n} stowed, worth ${v} gold`); SFX.coin(); return true };
 function putMark(I, x, z, g, val, dig = 0) { const m = new THREE.Mesh(markGeo, M.solid); m.position.set(x, g, z); scene.add(m); const k = { I, x, z, g, m, dig, val }; marks.push(k); return k }
-function addMark() { for (let k = 0; k < 400; k++) { const I = islands[1 + Math.floor(Math.random() * (NI - 2))]; if (marks.some(m => m.I === I) || save.isle && save.isle.id === I.id || estates.guest && estates.guest.I === I || window.Isles && Isles.owner(I.id)) continue; const x = I.x + rr(I.R * .7), z = I.z + rr(I.R * .7), g = ground(x, z), flat = [[2, 0], [-2, 0], [0, 2], [0, -2]].every(([a, b]) => ground(x + a, z + b) === g); if (g < 1 || g > 9 || !flat) continue; return putMark(I, x, z, g, Math.round((90 + Math.hypot(x, z) * .2 + Math.random() * 70) / 5) * 5) } }
+function addMark() { for (let k = 0; k < 400; k++) { const I = islands[1 + Math.floor(Math.random() * 12)]; if (marks.some(m => m.I === I) || save.isle && save.isle.id === I.id || estates.guest && estates.guest.I === I || window.Isles && Isles.owner(I.id)) continue; const x = I.x + rr(I.R * .7), z = I.z + rr(I.R * .7), g = ground(x, z), flat = [[2, 0], [-2, 0], [0, 2], [0, -2]].every(([a, b]) => ground(x + a, z + b) === g); if (g < 1 || g > 9 || !flat) continue; return putMark(I, x, z, g, Math.round((90 + Math.hypot(x, z) * .2 + Math.random() * 70) / 5) * 5) } }
 
 /* ---------- player on foot ---------- */
 const pl = { mode: 'helm', p: new V3(), yaw: 0, pitch: -.1, vy: 0, gnd: false, gun: -1, carry: null, zoom: 26 };
@@ -340,7 +341,7 @@ function leaveHelm() { pl.mode = 'deck'; pl.on = null; pl.p.copy(deckSpot(me)); 
 function takeHelm() { pl.mode = 'helm'; pl.yaw = me.h; pl.pitch = -.22; me.anchor = false }
 // What E does right now
 function action() {
-  if (me.dead || pl.mode === 'leap') return null; if (pl.mode === 'room') return Room.action(); const talk = townTalk(); if (talk) return talk; const hall = Hall.action(); if (hall) return hall; const op = Outposts.action(); if (op) return op;
+  if (me.dead || pl.mode === 'leap') return null; if (pl.mode === 'room') return Room.action(); const talk = townTalk(); if (talk) return talk; const hall = Hall.action(); if (hall) return hall; const op = Outposts.action(); if (op) return op; const ld = Lands.action(); if (ld) return ld;
   if (pl.down) return null; { const rv = Live.revive && Live.revive(); if (rv) return rv }
   if (pl.on) return Board.action() || Deep.tail(); const sea_ = Deep.action() || Deep.chum(); if (sea_) return sea_; const extra = worldAction(); if (extra) return extra;
   if (pl.mode === 'helm') { if (inPort()) return { l: loot.length ? `Dock: repair, upgrade, sell ${loot.length} loot` : (boxVal() && Math.hypot(me.x, me.z) < 108 ? 'Dock and bank your strongbox' : 'Dock: repair and upgrade'), f: dock }; return { l: 'Leave the helm', f: () => { setScope(false); me.hold = me.h; leaveHelm(); if (me.anchor || me.set === 0) return; toast(has('helm') ? (wp ? 'Helmsman: aye, making for the mark' : 'Helmsman: holding this course') : 'Wheel lashed. She’ll hold this course and speed. X drops the anchor.') } } }
@@ -407,7 +408,7 @@ function camera(dt) {
 let ni = 0, last = 0, barrelT = 12, slowN = 0;
 function step(dt) {
   clock += dt; seaT += dt; calm = mode === 'yard' ? lerp(calm, .3, dt * 3) : lerp(calm, mode === 'sea' ? seaState() : 1, dt * .5); wind.a += Math.sin(clock * .02) * dt * .012;
-  Sound.step(dt); Musket.step(dt); stepDown(dt); if (mode === 'sea') { Crew.step(dt); Outposts.step(dt); Fishing.step(dt); gearLook() } Outposts.sloop(dt);
+  Sound.step(dt); Musket.step(dt); Lands.step(dt); stepDown(dt); if (mode === 'sea') { Crew.step(dt); Outposts.step(dt); Fishing.step(dt); gearLook() } Outposts.sloop(dt);
   if (mode === 'sea' && pl.mode === 'room') { if (!modal) Room.walk(dt); stepIsle(dt); stepWorks(dt); pl.use = false; if (window.Live) Live.step(dt); return stepParts(dt) }
   stepTown(dt); stepFlags(dt); Flags.step(); Decor.step(dt); if (window.Show) Show.step(dt); if (window.Live && mode !== 'title') { Live.step(dt); Live.sky(dt) }
   if (mode === 'sea' || mode === 'lost') {
