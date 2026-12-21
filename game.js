@@ -12,7 +12,7 @@ const UPG = [
 const LV = 5, eff = l => l <= 3 ? l : 3 + (l - 3) * .6, pc = (l, k) => Math.round(eff(l) * k), lv = k => save.up[k] || 0, holdMax = () => me.full.hold + 3 * lv('hold');
 // hull.p: what you've already paid for on the ship you're in. Parts you take off stay yours for that ship, so only going past it costs more
 let hull = { p: 0 };
-const up = k => eff(lv(k)), priceOf = h => h.cost + h.fee, partsOwned = () => SHOP.reduce((m, s) => save.owned.includes(s.n) ? Math.max(m, s.parts ?? (s.parts = priceOf(hydro(s.f().t)))) : m, 0), charge = h => Math.max(0, priceOf(h) - Math.max(hull.p, partsOwned())), purse = () => save.gold - charge(me.full);
+const up = k => eff(lv(k)), priceOf = h => h.cost + h.fee, partsOwned = () => SHOP.reduce((m, s) => save.owned.includes(s.n) ? Math.max(m, s.parts ?? (s.parts = priceOf(hydro(s.f().t)))) : m, 0), charge = h => Math.round(Math.max(0, priceOf(h) - Math.max(hull.p, partsOwned())) * (SPAWN.royal ? .75 : 1)), purse = () => save.gold - charge(me.full);
 const V3 = THREE.Vector3, clamp = (a, b, c) => Math.max(b, Math.min(c, a)), lerp = (a, b, k) => a + (b - a) * k, TAU = Math.PI * 2;
 const angd = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d };
 const TOUCH = matchMedia('(pointer:coarse)').matches, G = 15, WORLD = 1380, FAR = 1.6; // FAR: how much bigger the sea is than it first was
@@ -162,7 +162,7 @@ const SFX = { boom: v => { noise(1400, 60, .9, .9 * v); tone(120, 32, .5, .9 * v
 // More than twenty guns and the crew can't keep them all loaded
 const bunks = (S = me) => clamp(Math.floor(S.full.n / 160) + 2, 2, 16), hands_ = () => Math.min(save.crew.length, bunks()), crowd = S => 1 + Math.max(0, S.full.guns.length - 20 - (S === me ? hands_() * 5 : 0)) * .03;
 // The harbour's guns keep the peace out to here: nobody can attack you, ram you or hit you by accident
-const HAVEN = 170, haven = (S = me) => Math.hypot(S.x, S.z) < HAVEN;
+const HAVEN = 170, haven = (S = me) => Math.hypot(S.x, S.z) < HAVEN || Harbour.haven(S);
 class Ship {
   constructor(design, foe) {
     this.des = design; this.foe = foe || null; this.g = new THREE.Group(); this.g.rotation.order = 'YXZ'; this.mesh = {}; for (const k of ['solid', 'glow', 'glass', 'sail']) { const m = this.mesh[k] = new THREE.Mesh(new THREE.BufferGeometry(), M[k]); m.position.set(-W / 2, 0, -L / 2); m.castShadow = k === 'solid' || k === 'sail'; m.receiveShadow = true; this.g.add(m) }
@@ -248,7 +248,7 @@ function stepBalls(dt) {
   for (const b of balls) {
     for (let s = 0; s < 3 && b.l > 0; s++) {
       const e = dt / 3; b.v.y -= G * e; b.p.addScaledVector(b.v, e); b.l -= e;
-      if (b.o === me && (Fort.ball(b.p, b.pow) || Kraken.hit(b.p, b.pow) || window.Live && b.auto !== 1 && Live.struck(b.p, b.pow, b.auto, b.chain) || Deep.hit(b.p, 4 * b.pow, .7))) { b.l = 0; break }
+      if (b.o === me && (Fort.ball(b.p, b.pow) || Harbour.ball(b.p, b.pow) || Kraken.hit(b.p, b.pow) || window.Live && b.auto !== 1 && Live.struck(b.p, b.pow, b.auto, b.chain) || Deep.hit(b.p, 4 * b.pow, .7))) { b.l = 0; break }
       if (!b.o.peer) for (const S of all) { if (S === b.o || S.gone || (S.foe && b.o.foe) || S === me && haven()) continue; const dx = b.p.x - S.x, dz = b.p.z - S.z; if (dx * dx + dz * dz > 330) continue; const i = S.cell(S.toL(_v2.copy(b.p))); if (i < 0 || !S.t[i]) continue; const k = S.t[i]; if (k === T.sail || k === T.flag || b.chain && (k === T.mast || k === T.rail)) { if (b.last !== i) { S.hit(i, b.chain ? 2.4 : .5, null); b.last = i; if (b.chain && (b.cut = (b.cut || 0) + 1) > 3) { b.l = 0; break } } continue } SFX.crack(far(b.p)); if (S === me) Navy.struck(b.o); S.hit(i, b.pow * (S === me ? .8 * Navy.bite(b.o) : (S.foe === 'dread' ? .7 : FOE[S.foe] && FOE[S.foe].tough || .85) * Board.tough()), b.p); if (b.lob) { burst(b.p); for (let q = 0; q < 2; q++) { const l = S.toL(_v2.copy(b.p)).add(_v.set(rr(2.2), rr(1.4) - .6, rr(2.2))), c2 = S.cell(l); if (c2 >= 0 && S.t[c2]) S.hit(c2, b.pow * .5, null) } } if (S === me) shake = .5; else { S.angry = clock + 40; if (b.o === me) S.mine = clock } b.l = 0; break }
       if (b.l > 0 && b.p.y < waveH(b.p.x, b.p.z)) { splash(b.p.x, b.p.z, b.lob ? 26 : 12, b.lob ? 1.7 : 1); SFX.splash(far(b.p)); b.l = 0 } else if (b.l > 0 && b.p.y < ground(b.p.x, b.p.z)) { if (b.lob) burst(b.p); for (let i = 0; i < 10; i++)puff(b.p.x, b.p.y + .5, b.p.z, rr(4), 4 + Math.random() * 4, rr(4), .35, 1.2, [.7, .6, .42], 14); b.l = 0 }
     }
@@ -341,7 +341,7 @@ function leaveHelm() { pl.mode = 'deck'; pl.on = null; pl.p.copy(deckSpot(me)); 
 function takeHelm() { pl.mode = 'helm'; pl.yaw = me.h; pl.pitch = -.22; me.anchor = false }
 // What E does right now
 function action() {
-  if (me.dead || pl.mode === 'leap') return null; if (pl.mode === 'room') return Room.action(); const talk = townTalk(); if (talk) return talk; const hall = Hall.action(); if (hall) return hall; const op = Outposts.action(); if (op) return op; const ld = Lands.action() || Standing.action() || Homes.action(); if (ld) return ld;
+  if (me.dead || pl.mode === 'leap') return null; if (pl.mode === 'room') return Room.action(); const talk = townTalk(); if (talk) return talk; const hall = Hall.action(); if (hall) return hall; const op = Outposts.action(); if (op) return op; const ld = Lands.action() || Standing.action() || Homes.action() || Harbour.action(); if (ld) return ld;
   if (pl.down) return null; { const rv = Live.revive && Live.revive(); if (rv) return rv }
   if (pl.on) return Board.action() || Deep.tail(); const sea_ = Deep.action() || Deep.chum(); if (sea_) return sea_; const extra = worldAction(); if (extra) return extra; const bt = Bots.action(); if (bt) return bt;
   if (pl.mode === 'helm') { if (inPort()) return { l: loot.length ? `Dock: repair, upgrade, sell ${loot.length} loot` : (boxVal() && Math.hypot(me.x, me.z) < 108 ? 'Dock and bank your strongbox' : 'Dock: repair and upgrade'), f: dock }; return { l: 'Leave the helm', f: () => { setScope(false); me.hold = me.h; leaveHelm(); if (me.anchor || me.set === 0) return; toast(has('helm') ? (wp ? 'Helmsman: aye, making for the mark' : 'Helmsman: holding this course') : 'Wheel lashed. She’ll hold this course and speed. X drops the anchor.') } } }
@@ -355,7 +355,7 @@ function action() {
   for (const t of trees) if (!t.gone && Math.hypot(t.x - p.x, t.z - p.z) < 2.2 && Math.abs(t.y - p.y) < 3) return { l: 'Chop for planks', f: () => { t.hp = (t.hp || 0) + 1; SFX.hammer(); for (let i = 0; i < 5; i++)puff(t.x, t.y + 1, t.z, rr(3), 2 + Math.random() * 3, rr(3), .22, .9, RGB[0], 13); if (t.hp >= 5) { if (!t.pine && Math.random() < .5) save.food = Math.min(12, save.food + 1); t.gone = 1; setTree(t); { const n = Trade.add('planks', 6); toast(n ? `+${n} planks` : 'No room for more planks') } for (let i = 0; i < 16; i++)puff(t.x, t.y + 4, t.z, rr(4), rr(3), rr(4), .5, 1.5, [.33, .62, .28], 10) } } };
   return Board.action() || Deep.tail()
 }
-const inPort = () => me.v < 5 && (Math.hypot(me.x, me.z) < 108 || built('jetty') && nearIsle());
+const inPort = () => me.v < 5 && (Math.hypot(me.x, me.z) < 108 || built('jetty') && nearIsle() || Harbour.atBerth());
 let repT = 0;
 function doRepair(dt) { if (!(key.KeyR || pl.rep) || me.dead) { repT = 0; return } repT -= dt; if (repT > 0) return; repT = (pl.mode === 'helm' ? .7 : .22) / (1 + .35 * up('fix')) * Board.underFire(); if (pl.mode === 'land' || pl.mode === 'leap' || pl.on) return; if (save.planks <= 0) { repT = 2; toast('Out of planks. Chop trees, grab barrels or dock.'); return } const p = me.repair(); if (p) { Trade.patch(p); SFX.hammer(); const w = me.toW(p); for (let i = 0; i < 4; i++)puff(w.x, w.y, w.z, rr(2), 2, rr(2), .16, .6, RGB[2], 9) } else { repT = 1.5; toast('Nothing to repair') } }
 
@@ -374,8 +374,8 @@ function shoot() { if (Decor.on) return Decor.place(); if (window.Show && Show.s
 
 /* ---------- modes ---------- */
 let modal = null, mode = 'title', store = () => { }, toast = () => { }, save = { gold: 600, planks: 60, sunk: 0, up: {}, owned: [] };
-let SPAWN = [4, 84, 0]; const berthPort = home => { if (!home && built('jetty') && nearIsle()) { const s = isleSpot(); SPAWN = [s.x, s.z, s.h] } else SPAWN = [4, 84, 0] };
-function dock() { berthPort(); const n = loot.length, v = loot.reduce((a, l) => a + l.v, 0); save.gold += v; loot = []; const owed = (SPAWN[0] === 4 ? bankBox() : '') + settle(), fit = Trade.refit(); store(); if (v) SFX.coin(); openYard(); UI.port(v ? `Sold ${n} loot for ${v} gold.${fit}${owed}` : fit.trim() + owed) }
+let SPAWN = [4, 84, 0]; const berthPort = home => { if (!home && Harbour.atBerth()) SPAWN = Harbour.spawn(); else if (!home && built('jetty') && nearIsle()) { const s = isleSpot(); SPAWN = [s.x, s.z, s.h] } else SPAWN = [4, 84, 0] };
+function dock() { berthPort(); const n = loot.length, v = loot.reduce((a, l) => a + l.v, 0); save.gold += v; loot = []; const owed = (SPAWN[0] === 4 ? bankBox() : '') + settle(), fit = Trade.refit(); store(); if (v) SFX.coin(); openYard(); UI.port((v ? `Sold ${n} loot for ${v} gold.${fit}${owed}` : fit.trim() + owed) + (SPAWN.royal ? ' The Royal shipwright repairs you free, and new parts cost 25% less here.' : '')) }
 function openYard() { if (window.Fleet) Fleet.release(); Kraken.end(true); Board.clear(); Deep.clear(); mode = 'yard'; me.yard = true; me.reset(); me.x = SPAWN[0]; me.z = SPAWN[1]; me.h = SPAWN[2]; me.anchor = true; setScope(false); storm.k = 0; rain.visible = false; pl.carry = null; document.exitPointerLock && document.exitPointerLock(); UI.enterYard() }
 // Gold for new parts is taken when you leave the shipyard
 function payParts() { const c = charge(me.full); if (c > save.gold) return false; if (c) { save.gold -= c; SFX.coin(); toast(`${c.toLocaleString()} gold paid for the new parts.`) } hull.p = Math.max(hull.p, priceOf(me.full)); return true }
@@ -408,7 +408,7 @@ function camera(dt) {
 let ni = 0, last = 0, barrelT = 12, slowN = 0;
 function step(dt) {
   clock += dt; seaT += dt; calm = mode === 'yard' ? lerp(calm, .3, dt * 3) : lerp(calm, mode === 'sea' ? seaState() : 1, dt * .5); wind.a += Math.sin(clock * .02) * dt * .012;
-  Sound.step(dt); Musket.step(dt); Lands.step(dt); Bots.step(dt); Standing.step(dt); Homes.step(dt); stepDown(dt); if (mode === 'sea') { Crew.step(dt); Outposts.step(dt); Fishing.step(dt); gearLook() } Outposts.sloop(dt);
+  Sound.step(dt); Musket.step(dt); Lands.step(dt); Bots.step(dt); Standing.step(dt); Homes.step(dt); Harbour.step(dt); stepDown(dt); if (mode === 'sea') { Crew.step(dt); Outposts.step(dt); Fishing.step(dt); gearLook() } Outposts.sloop(dt);
   if (mode === 'sea' && pl.mode === 'room') { if (!modal) Room.walk(dt); stepIsle(dt); stepWorks(dt); pl.use = false; if (window.Live) Live.step(dt); return stepParts(dt) }
   stepTown(dt); stepFlags(dt); Flags.step(); Decor.step(dt); if (window.Show) Show.step(dt); if (window.Live && mode !== 'title') { Live.step(dt); Live.sky(dt) }
   if (mode === 'sea' || mode === 'lost') {

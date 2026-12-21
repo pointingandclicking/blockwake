@@ -213,6 +213,6 @@ const Lands = (() => {
     if (!seenA && dA < 520) { seenA = save.seenSov = true; toast('Port Sovereign, seat of the Crown of Valemont. Notices on the quay tell its story. Press E beside one to read it.'); SFX.horn() }
     if (!seenB && dB < 200) { seenB = true; B.seen = true; toast('Out of the fog: Blackwater Rookery, haven of the Brethren of the Coast. Mind the reefs, and mind your purse.') }
   };
-  K.at = { main: A, rook: B }; K.EST = EST; K.HID = HID; K.hAt = hAt;
+  K.at = { main: A, rook: B }; K.EST = EST; K.HID = HID; K.hAt = hAt; K.TOWERS = TOWERS;
   return K
 })();
