@@ -77,10 +77,16 @@ const Bank = (() => {
     K.calc(); return out };
   K.loans = () => [];
   K.owed = () => owed(); K.bonded = () => save.bonds.reduce((a, b) => a + b.g, 0); K.late = () => save.loans.some(l => l.late);
-  K.sea = dt => { for (const L of save.loans) { if (L.late || (L.t -= dt) > 0) continue; L.t = 0; L.late = 1; L.g = Math.round(L.g * 1.1); toast(`A bank loan is overdue. You now owe ${num(L.g)} gold, and the bank has asked the Royal Navy to collect it.`); SFX.horn() } };
+  K.sea = dt => { for (const L of save.loans) { if (L.late) { L.lt = (L.lt || 0) + dt; if (L.lt > 300) { L.lt = 0; L.g = Math.round(L.g * 1.05); toast(`Your overdue loan grew to ${num(L.g)} gold.`) } continue } if ((L.t -= dt) > 0) continue; L.t = 0; L.late = 1; L.g = Math.round(L.g * 1.1); toast(`A bank loan is overdue. You now owe ${num(L.g)} gold, and the bank has asked the Royal Navy to collect it.`); SFX.horn() } };
   K.due = () => { let took = 0; for (const L of save.loans.filter(l => l.late)) { const a = Math.min(L.g, Math.max(0, purse())); save.gold -= a; L.g -= a; const b = Math.min(L.g, save.vault); save.vault -= b; L.g -= b; took += a + b } save.loans = save.loans.filter(l => l.g > 0); if (!K.late()) Navy.clearDebt(); return took ? ` The bank took ${num(took)} gold for your overdue loans.` : '' };
   // The navy caught you: what's owed comes out of everything you have
-  K.seize = () => { let n = 0; for (const L of save.loans.filter(l => l.late)) { const a = Math.min(L.g, Math.max(0, save.gold) + save.vault), v = Math.min(a, save.vault); save.vault -= v; save.gold -= a - v; L.g -= a; n += a } save.loans = save.loans.filter(l => l.g > 0); if (!K.late()) Navy.clearDebt(); return n };
+  K.seize = () => { let n = 0; const take = (have, set, want) => { const a = Math.min(want, Math.max(0, have)); if (a > 0) set(a); return a };
+    for (const L of save.loans.filter(l => l.late)) { L.g = Math.round(L.g * 1.15); /* the navy's collection fee */
+      L.g -= n_(take(save.gold, a => save.gold -= a, L.g)); L.g -= n_(take(save.vault, a => save.vault -= a, L.g));
+      for (const b of [...save.bonds]) { if (L.g <= 0) break; const a = Math.min(L.g, b.g); b.g -= a; L.g -= n_(a); if (b.g <= 0) save.bonds.splice(save.bonds.indexOf(b), 1) }
+      if (save.isle && L.g > 0) L.g -= n_(take(save.isle.bank || 0, a => save.isle.bank -= a, L.g)) }
+    function n_(a) { n += a; return a }
+    save.loans = save.loans.filter(l => l.g > 0); if (!K.late()) Navy.clearDebt(); return n };
   /* ---------- selling buildings and islands ---------- */
   const part = c => Math.round(c * BACK / 10) * 10, needs = k => BUILD.filter(b => (b.need || []).includes(k) && (built(b.k) || ordered(b.k))), deed = id => (DEEDS.find(d => d[0] === id) || [0, 5000])[1];
   const keep = () => { const I = save.isle, k = Object.keys(WORKS).find(built); if (k && I.wk >= 1) { const g_ = WORKS[k].g; save.wait[g_] = (save.wait[g_] || 0) + Math.floor(I.wk) } I.wk = I.wq = I.wa = 0; I.wl = 1 };
