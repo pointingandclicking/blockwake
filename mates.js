@@ -24,6 +24,10 @@ CREW.push({ k: 'sw1', n: 'Swordhand', fee: 700, d: 'Guards your deck, boards shi
   { k: 'bru', n: 'Bruiser', fee: 2400, d: 'A big axe and a bad temper. Slow, but soaks up punishment. 130 health.', fight: 1, kind: 'brute', hp: 130, dmg: 4, cd: 2, v: 3.9, coat: [.5, .3, .18], hair: [.5, .24, .1], size: 1.16 },
   { k: 'mar', n: 'Marksman', fee: 1900, d: 'Picks enemies off with a long musket. 45 health.', fight: 1, kind: 'gun', hp: 45, dmg: 2.4, cd: 2.5, v: 4.4, coat: [.28, .4, .26] },
   { k: 'doc', n: 'Ship’s surgeon', fee: 1600, d: 'Doesn’t fight, but patches you and your crew up in the middle of one. 50 health.', fight: 1, kind: 'doc', hp: 50, dmg: 0, cd: 3.5, v: 4.6, coat: [.8, .78, .72], hair: [.7, .7, .7] });
+CREW.push({ k: 'sw3', n: 'Third swordhand', fee: 1500, d: 'Needs a big ship with bunks to spare. 60 health.', fight: 1, kind: 'sword', hp: 60, dmg: 1.8, cd: 1.1, v: 4.6, coat: [.6, .18, .16], hat: [.15, .15, .18] },
+  { k: 'mar2', n: 'Second marksman', fee: 2600, d: 'Another long musket. Needs a big ship with bunks to spare. 45 health.', fight: 1, kind: 'gun', hp: 45, dmg: 2.4, cd: 2.5, v: 4.4, coat: [.3, .3, .42] },
+  { k: 'bru2', n: 'Second bruiser', fee: 3400, d: 'Another axe. Needs a big ship with bunks to spare. 130 health.', fight: 1, kind: 'brute', hp: 130, dmg: 4, cd: 2, v: 3.9, coat: [.32, .34, .2], hair: [.15, .1, .08], size: 1.16 },
+  { k: 'sw4', n: 'Fourth swordhand', fee: 2000, d: 'A full boarding party. Needs a big ship with bunks to spare. 60 health.', fight: 1, kind: 'sword', hp: 60, dmg: 1.8, cd: 1.1, v: 4.6, coat: [.85, .8, .7], hat: [.5, .2, .2], skin: [.55, .36, .24] });
 
 const Mates = (() => {
   const K = {}, L_ = []; K.list = L_; const REST = 50;

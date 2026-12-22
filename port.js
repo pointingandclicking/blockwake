@@ -4,7 +4,7 @@
    sold to the mainland. The owner earns the berth rent and a 10% duty on every sale. Cargo at sea can be raided by
    other captains or by pirates; a navy escort, port guards, or sailing out to fight them off keeps it safe. */
 const Port = (() => {
-  const K = {}, PRICE = 1500000, GUARD = 400, KIND = { sloop: { n: 'Cargo sloop', v: 1600, m: 20, p: 8000, s: .8 }, brig: { n: 'Cargo brig', v: 4200, m: 35, p: 22000, s: 1 }, heavy: { n: 'Heavy trader', v: 10000, m: 60, p: 55000, s: 1.3 } };
+  const K = {}, PRICE = 1000000, GUARD = 400, KIND = { sloop: { n: 'Cargo sloop', v: 1600, m: 20, p: 8000, s: .8 }, brig: { n: 'Cargo brig', v: 4200, m: 35, p: 22000, s: 1 }, heavy: { n: 'Heavy trader', v: 10000, m: 60, p: 55000, s: 1.3 } };
   const WOOD = [.6, .42, .26], DARKW = [.36, .24, .15], STONE = [.72, .7, .66], ROOF = [.55, .2, .16], SAIL = [.94, .9, .8];
   const fmt = n => Math.round(n).toLocaleString(), on = () => typeof Net !== 'undefined' && Net.signed && Net.signed();
   let P = null, info = null, skew = 0, pollT = 0, busy = false, raid = null, defend = null, defT = 60, self_ = null;
@@ -103,7 +103,7 @@ const Port = (() => {
     const home = save.isle && save.isle.id != null && islands[save.isle.id]; if (pl.mode === 'helm' && !self_ && home && me.v < 5 && Math.hypot(me.x - home.x, me.z - home.z) < home.R + 90 && info && (info.ships || []).some(s => !s.voyage)) return { l: 'Load cargo for Port Meridian and sail it yourself', f() { loadSelf() } };
     return null };
   async function loadSelf() { const s = (info.ships || []).filter(s => !s.voyage).sort((a, b) => KIND[b.kind].v - KIND[a.kind].v)[0]; if (!s) return; const rent = info.owner ? info.rent : 0; if (purse() < rent) { toast(`You need ${fmt(rent)} gold for the berth rent.`); return }
-    try { const r = await Net.call('voyage_start', { p_ship: s.id, p_isle: save.isle.id, p_self: true, p_escort: false }); save.gold -= r.rent; store(); self_ = { id: r.id, value: r.value, arrive_at: r.arrive_at }; SFX.coin(); toast(`Loaded ${s.name}’s cargo into your hold. Sail it to Port Meridian for double pay: about ${fmt(r.value * 2 * .9)} gold.`); refresh() } catch (e) { toast(e.message) } }
+    try { const r = await Net.call('voyage_start', { p_ship: s.id, p_isle: save.isle.id, p_self: true, p_escort: false }); save.gold -= r.rent; store(); self_ = { id: r.id, value: r.value, arrive_at: r.arrive_at }; wp = { x: P.x, z: P.z + 55 }; SFX.coin(); toast(`Loaded ${s.name}’s cargo into your hold. Port Meridian is marked on your chart: sail there and dock to sell it for double pay, about ${fmt(r.value * 2 * (info.owner ? .9 : 1))} gold.`); refresh() } catch (e) { toast(e.message) } }
   async function sellSelf() { const id = self_.id; try { const r = await Net.call('voyage_collect', { p_id: id }); self_ = null; save.gold += r.paid; store(); SFX.coin(); toast(r.raided ? `Only scraps were left: +${fmt(r.paid)} gold.` : `Sold your cargo for ${fmt(r.paid)} gold${r.duty ? ` after ${fmt(r.duty)} port duty` : ''}.`); refresh() } catch (e) { toast(e.message) } }
 
   /* ---------- the panel at the port ---------- */
@@ -139,7 +139,15 @@ const Port = (() => {
 
   /* ---------- the chart ---------- */
   K.chart = (g, Pj) => { if (!P) return; const [x, y] = Pj(P.x, P.z); g.fillStyle = '#9fb7d6'; g.strokeStyle = '#06303b'; g.lineWidth = 4; g.fillRect(x - 16, y - 10, 32, 20); g.strokeRect(x - 16, y - 10, 32, 20); g.font = '30px "Pirata One",serif'; g.lineWidth = 6; const n = info && info.name || 'Port Meridian'; g.strokeText(n, x, y - 20); g.fillStyle = '#ffd97a'; g.fillText(n, x, y - 20);
-    for (const v of atSea()) { if (v._x == null) continue; const [a, b] = Pj(v._x, v._z); g.fillStyle = v.mine ? (defend && defend.v.id === v.id ? '#ff5040' : '#ffd23f') : '#f4efe2'; g.beginPath(); g.arc(a, b, v.mine ? 7 : 5, 0, TAU); g.fill(); g.stroke() } };
+    if (self_) { const [a, b] = Pj(me.x, me.z); g.save(); g.setLineDash([14, 10]); g.strokeStyle = '#9fe3ff'; g.lineWidth = 4; g.beginPath(); g.moveTo(a, b); g.lineTo(x, y); g.stroke(); g.restore(); g.strokeStyle = '#06303b' }
+    for (const v of atSea()) { if (v._x == null) continue; const [a, b] = Pj(v._x, v._z); if (v.mine) { const I = islands[v.isle]; if (I) { const [ia, ib] = Pj(I.x, I.z); g.save(); g.setLineDash([6, 8]); g.strokeStyle = 'rgba(255,210,63,.6)'; g.lineWidth = 3; g.beginPath(); g.moveTo(ia, ib); g.lineTo(x, y); g.stroke(); g.restore(); g.strokeStyle = '#06303b'; g.lineWidth = 4 } } g.fillStyle = v.mine ? (defend && defend.v.id === v.id ? '#ff5040' : '#ffd23f') : '#f4efe2'; g.beginPath(); g.arc(a, b, v.mine ? 7 : 5, 0, TAU); g.fill(); g.stroke() } };
+  /* what the HUD says while you have a cargo job going */
+  K.hudLine = () => { if (!P) return ''; const d = Math.round(Math.hypot(P.x - me.x, P.z + 50 - me.z));
+    if (self_) { const left = (Date.parse(self_.arrive_at) - sNow()) / 1000; return `Cargo aboard for ${info && info.name || 'Port Meridian'}: ${d} m to go${left > 0 ? `, ready to sell in ${Math.ceil(left)} s` : ', dock there to sell'}` }
+    if (defend) { const v = defend.v; return `Pirates attacking your cargo ship: ${Math.round(Math.hypot((v._x ?? 0) - me.x, (v._z ?? 0) - me.z))} m away, ${Math.ceil(defend.t)} s left` }
+    if (raid) return raid.esc && raid.esc.some(S => !S.gone && !S.dead) ? 'Raid: sink her navy escort first' : `Raiding: stay alongside, ${Math.max(0, Math.ceil(10 - raid.t))} s`;
+    const mine = atSea().filter(v => v.mine && v._left > 0); if (mine.length) return `${mine.length} cargo run${mine.length > 1 ? 's' : ''} at sea, next in port in ${Math.ceil(Math.min(...mine.map(v => v._left)) / 60)} min`;
+    const done = info && (info.ships || []).filter(s => s.voyage && !s.voyage.self && (s.voyage.state === 'raided' || Date.parse(s.voyage.arrive_at) <= sNow())).length; return done ? `${done} cargo ${done > 1 ? 'runs' : 'run'} waiting to be sold at ${info.name}` : '' };
   K.test = { route, atSea, get raid() { return raid }, get defend() { return defend }, get self() { return self_ }, set info(v) { info = v } };
   return K
 })();

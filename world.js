@@ -93,10 +93,14 @@ function stepCrew(dt) {
 }
 function crewFix(dt, pep) { if (has('fix') && (fixT -= dt) < 0) { fixT = 1.5 * pep * Board.underFire() * (1 - .035 * hands_()); if (save.planks > 10 + Trade.heft()) { const p = me.repair(); if (p) { Trade.patch(p); SFX.hammer(); Crew.patched(p) } } } }
 // Steer for the chart mark, round any island in the way
+const landAhead = (h, d) => ground(me.x + Math.sin(h) * d, me.z + Math.cos(h) * d) > -1.2;
 function autoHelm(dt) {
   const t = wp, dx = t ? t.x - me.x : Math.sin(me.hold ?? me.h), dz = t ? t.z - me.z : Math.cos(me.hold ?? me.h); let want = Math.atan2(dx, dz); if (!t) me.hold = me.hold ?? me.h; else me.hold = null; const d = Math.hypot(dx, dz), I = t && islandAt(t.x, t.z, 4);
-  if (t && d < (I ? 0 : 24) || I && Math.hypot(I.x - me.x, I.z - me.z) < I.R + 24) { me.anchor = true; me.setSail(0); wp = null; me.rud = 0; me.sailTo = false; toast(has('helm') ? 'Helmsman: we’re here. Anchor’s down.' : 'You’ve arrived. Anchor’s down.'); return }
-  for (const J of islands) { const ax = J.x - me.x, az = J.z - me.z, q = Math.hypot(ax, az), keep = J.R + 22; if (J === I || q > keep + 45) continue; const a = Math.atan2(ax, az), o = angd(want, a), lim = q < keep ? 1.9 : 1.15; if (Math.abs(o) < lim) want = a + (o >= 0 ? lim : -lim) } me.rud = lerp(me.rud, clamp(angd(want, me.h) * 1.6, -1, 1), Math.min(1, dt * 2)); if (me.set === 0) me.setSail(2 / 3)
+  if (I) { const q = Math.hypot(I.x - me.x, I.z - me.z); if (q < I.R + 130) me.setSail(q < I.R + 80 ? 1 / 3 : 2 / 3) }
+  if (t && d < (I ? 0 : 24) || I && Math.hypot(I.x - me.x, I.z - me.z) < I.R + 45 || I && landAhead(me.h, 22)) { me.anchor = true; me.setSail(0); wp = null; me.rud = 0; me.sailTo = false; toast(has('helm') ? 'Helmsman: we’re here. Anchor’s down.' : 'You’ve arrived. Anchor’s down.'); return }
+  for (const J of islands) { const ax = J.x - me.x, az = J.z - me.z, q = Math.hypot(ax, az), keep = J.R + 22; if (J === I || q > keep + 45) continue; const a = Math.atan2(ax, az), o = angd(want, a), lim = q < keep ? 1.9 : 1.15; if (Math.abs(o) < lim) want = a + (o >= 0 ? lim : -lim) }
+  /* look ahead for shore the island circles miss, and turn for open water */
+  if (!I || Math.hypot(I.x - me.x, I.z - me.z) > I.R + 140) for (const ah of [30, 60]) if (landAhead(want, ah)) { let best = want; for (const k of [.5, -.5, 1, -1, 1.5, -1.5, 2.2, -2.2]) if (!landAhead(want + k, ah) && !landAhead(want + k, ah / 2)) { best = want + k; break } want = best; break } me.rud = lerp(me.rud, clamp(angd(want, me.h) * 1.6, -1, 1), Math.min(1, dt * 2)); if (me.set === 0) me.setSail(2 / 3)
 }
 const WIND = a => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(((-a % TAU + TAU) % TAU) / (TAU / 8)) % 8];
 // No helmsman: the wheel is lashed and she holds her heading until you take it back
