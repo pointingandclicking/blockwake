@@ -163,6 +163,7 @@ const SFX = { boom: v => { noise(1400, 60, .9, .9 * v); tone(120, 32, .5, .9 * v
 const bunks = (S = me) => clamp(Math.floor(S.full.n / 160) + 2, 2, 16), hands_ = () => Math.min(save.crew.length, bunks()), crowd = S => 1 + Math.max(0, S.full.guns.length - 20 - (S === me ? hands_() * 5 : 0)) * .03;
 // The harbour's guns keep the peace out to here: nobody can attack you, ram you or hit you by accident
 const HAVEN = 170, haven = (S = me) => Math.hypot(S.x, S.z) < HAVEN || Harbour.haven(S);
+let PST = null; const SETTLE = new Set(); const settleAll = () => { for (const S of SETTLE) S.settle(); SETTLE.clear() };
 class Ship {
   constructor(design, foe) {
     this.des = design; this.foe = foe || null; this.g = new THREE.Group(); this.g.rotation.order = 'YXZ'; this.mesh = {}; for (const k of ['solid', 'glow', 'glass', 'sail']) { const m = this.mesh[k] = new THREE.Mesh(new THREE.BufferGeometry(), M[k]); m.position.set(-W / 2, 0, -L / 2); m.castShadow = k === 'solid' || k === 'sail'; m.receiveShadow = true; this.g.add(m) }
@@ -180,10 +181,17 @@ class Ship {
     if (this === me) pow /= (1 + .2 * up('hull')) * (Market.on('ribs') ? 1.33 : 1); else if (this.gh) Fleet.claim(this, i, pow);
     const A = W * L, y = i / A | 0, j = i % A, x = j % W, z = j / W | 0, gone = []; const hurt = (a, b, c, p) => { if (!inB(a, b, c)) return; const q = ix(a, b, c), k = this.t[q]; if (!k || k === T.helm) return; this.dm[q] += p * (.75 + Math.random() * .5); if (this.dm[q] >= B[k].hp) { gone.push([q, k, this.c[q]]); this.t[q] = 0; this.dm[q] = 0 } };
     hurt(x, y, z, pow * 1.4); for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) hurt(x + a, y + b, z + c, pow * .62);
-    if (gone.length) this.loose(gone); this.chips(gone, at); if (gone.length) this.refresh(); return gone.length
+    this.chips(gone, at); if (gone.length) { this.gq = (this.gq || 0) + 1; SETTLE.add(this); this.dirty = true } return gone.length
   }
+  settle() { if (!this.gq) return; this.gq = 0; const extra = []; this.loose(extra); if (extra.length) this.chips(extra, null); this.refresh(); this.dirty = true }
   parts(t) { // label touching blocks; returns the labels and which one is the main hull
-    const lab = new Int32Array(N), st = [], A = W * L; let best = 0, bl = 0, l = 0; for (let s = 0; s < N; s++) { if (!t[s] || lab[s]) continue; l++; let n = 0; lab[s] = l; st.push(s); while (st.length) { const i = st.pop(); n++; const y = i / A | 0, j = i % A, x = j % W, z = j / W | 0; for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { if (!inB(x + a, y + b, z + c)) continue; const q = ix(x + a, y + b, z + c); if (t[q] && !lab[q]) { lab[q] = l; st.push(q) } } } if (n > best) { best = n; bl = l } }
+    const lab = new Int32Array(N), st = PST || (PST = new Int32Array(N)), A = W * L; let best = 0, bl = 0, l = 0;
+    for (let s = 0; s < N; s++) { if (!t[s] || lab[s]) continue; l++; let n = 0, sp = 0; lab[s] = l; st[sp++] = s;
+      while (sp) { const i = st[--sp]; n++; const y = i / A | 0, j = i - y * A, z = j / W | 0, x = j - z * W;
+        if (x + 1 < W && t[i + 1] && !lab[i + 1]) { lab[i + 1] = l; st[sp++] = i + 1 } if (x > 0 && t[i - 1] && !lab[i - 1]) { lab[i - 1] = l; st[sp++] = i - 1 }
+        if (z + 1 < L && t[i + W] && !lab[i + W]) { lab[i + W] = l; st[sp++] = i + W } if (z > 0 && t[i - W] && !lab[i - W]) { lab[i - W] = l; st[sp++] = i - W }
+        if (y + 1 < H && t[i + A] && !lab[i + A]) { lab[i + A] = l; st[sp++] = i + A } if (y > 0 && t[i - A] && !lab[i - A]) { lab[i - A] = l; st[sp++] = i - A } }
+      if (n > best) { best = n; bl = l } }
     return [lab, bl]
   }
   loose(gone) { // anything the design already had standing on its own stays put
@@ -423,8 +431,9 @@ function step(dt) {
   stepParts(dt)
 }
 function draw() {
+  settleAll();
   const f = mode === 'sea' && pl.mode === 'land' ? pl.p : me.g.position; sun.target.position.set(Math.round(f.x), 3, Math.round(f.z)); sun.target.updateMatrixWorld(); const st = 1100 / (TOUCH ? 150 : 230); sea.position.set(Math.round(cam.position.x / st) * st, 0, Math.round(cam.position.z / st) * st); sky.position.copy(cam.position); seaU.t.value = seaT; seaU.calm.value = calm;
-  drawIslands(); const near = [me, ...[...foes, ...(barge ? [barge] : []), ...(window.Live ? Live.ships() : []), ...Bots.ships()].filter(S => !S.gone).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))]; near.forEach((S, i) => { if (S.foe) S.g.visible = Math.hypot(S.x - f.x, S.z - f.z) < 490; if (S.dirty && S.g.visible) S.remesh(); if (i < SHIPS) { seaU.on.value[i] = S.g.visible && !(S === me && UI.dry && mode === 'yard') ? 1 : 0; seaU.inv.value[i].copy(S.g.matrixWorld).invert(); seaU['dry' + i].value = S.tex } });
+  drawIslands(); const near = [me, ...[...foes, ...(barge ? [barge] : []), ...(window.Live ? Live.ships() : []), ...Bots.ships()].filter(S => !S.gone).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))]; let rb = 0; near.forEach((S, i) => { if (S.foe) S.g.visible = Math.hypot(S.x - f.x, S.z - f.z) < 490; if (S.dirty && S.g.visible && (S === me || mode !== 'sea' || rb++ < 1)) S.remesh(); if (i < SHIPS) { seaU.on.value[i] = S.g.visible && !(S === me && UI.dry && mode === 'yard') ? 1 : 0; seaU.inv.value[i].copy(S.g.matrixWorld).invert(); seaU['dry' + i].value = S.tex } });
   if (me.helm) { lamp.position.copy(me.toW(new V3(CX + .5, me.helm.y + 3, me.helm.z + 2))); lamp.intensity = ni * 1.1 } stepRain(); renderer.render(scene, cam)
 }
 function frame(now) { requestAnimationFrame(frame); let dt = (now - last) / 1000; last = now; if (!(dt > 0)) return; if (dt > .045 && renderer.shadowMap.enabled) { if (++slowN > 90) { renderer.shadowMap.enabled = false; sun.castShadow = false; renderer.setPixelRatio(1); for (const k in M) M[k].needsUpdate = true } } else slowN = Math.max(0, slowN - 1); dt = Math.min(dt, .05); const pause = mode === 'sea' && modal && !['chart', 'cash', 'snd', 'seaM', 'barM'].includes(modal); if (!document.hidden) { if (!pause) step(dt); else if (window.Live) Live.step(dt); ni = light(mode === 'yard' || pause ? 0 : dt); Room.frame(dt); camera(pause ? 0 : dt); updateAim(); draw(); UI.hud(dt) } }

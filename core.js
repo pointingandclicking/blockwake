@@ -85,15 +85,13 @@ function poly(b, pts, tile, col, rx, ry, rz, sh) {
   const [a, d, e] = pts;
   let ux = d[0] - a[0], uy = d[1] - a[1], uz = d[2] - a[2], vx = e[0] - a[0], vy = e[1] - a[1], vz = e[2] - a[2];
   let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-  let gx = 0, gy = 0, gz = 0; for (const q of pts) { gx += q[0]; gy += q[1]; gz += q[2] } const k = pts.length;
+  let gx = 0, gy = 0, gz = 0; const k = pts.length; for (let t = 0; t < k; t++) { const q = pts[t]; gx += q[0]; gy += q[1]; gz += q[2] }
   const flip = nx * (gx / k - rx) + ny * (gy / k - ry) + nz * (gz / k - rz) < 0; if (flip) { nx = -nx; ny = -ny; nz = -nz }
-  const U = [[0, 0], [1, 0], [1, 1], [0, 1]], tx = tile % 8, ty = tile >> 3, e1 = .03;
-  let tri = k === 3 ? [0, 1, 2] : (sh && sh[0] + sh[2] < sh[1] + sh[3]) ? [1, 2, 3, 1, 3, 0] : [0, 1, 2, 0, 2, 3]; if (flip) tri.reverse();
-  for (const i of tri) {
-    const q = pts[i], s = sh ? sh[i] : 1; b.p.push(q[0], q[1], q[2]); b.n.push(nx, ny, nz); b.c.push(col[0] * s, col[1] * s, col[2] * s);
-    b.u.push((tx + e1 + U[i][0] * (1 - 2 * e1)) / 8, 1 - (ty + 1 - e1 - U[i][1] * (1 - 2 * e1)) / 4);
-  }
+  const tx = tile % 8, ty = tile >> 3, e1 = .03, u0 = (tx + e1 + 0 * (1 - 2 * e1)) / 8, u1 = (tx + e1 + 1 * (1 - 2 * e1)) / 8, v0 = 1 - (ty + 1 - e1 - 0 * (1 - 2 * e1)) / 4, v1 = 1 - (ty + 1 - e1 - 1 * (1 - 2 * e1)) / 4;
+  const tri = k === 3 ? TRI[flip ? 1 : 0] : (sh && sh[0] + sh[2] < sh[1] + sh[3]) ? TRI[flip ? 3 : 2] : TRI[flip ? 5 : 4], P = b.p, N_ = b.n, C = b.c, UV = b.u;
+  for (let t = 0; t < tri.length; t++) { const i = tri[t], q = pts[i], s = sh ? sh[i] : 1; P.push(q[0], q[1], q[2]); N_.push(nx, ny, nz); C.push(col[0] * s, col[1] * s, col[2] * s); UV.push(i === 1 || i === 2 ? u1 : u0, i >= 2 ? v1 : v0) }
 }
+const TRI = [[0, 1, 2], [2, 1, 0], [1, 2, 3, 1, 3, 0], [0, 3, 1, 3, 2, 1], [0, 1, 2, 0, 2, 3], [3, 2, 0, 2, 1, 0]];
 const rotP = (p, r, o) => { const x = p[0] - .5, z = p[2] - .5, q = r & 3; const a = q === 0 ? [x, z] : q === 1 ? [z, -x] : q === 2 ? [-x, -z] : [-z, x]; return [o[0] + a[0] + .5, o[1] + p[1], o[2] + a[1] + .5] };
 function box(b, x0, y0, z0, x1, y1, z1, tile, col, o = [0, 0, 0], r = 0) {
   const P = (x, y, z) => rotP([x, y, z], r, o), c = P((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
@@ -103,10 +101,12 @@ function box(b, x0, y0, z0, x1, y1, z1, tile, col, o = [0, 0, 0], r = 0) {
   q(P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1)); q(P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1));
 }
 const geo = b => { const g = new THREE.BufferGeometry(), f = (n, a, k) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); f('position', b.p, 3); f('normal', b.n, 3); f('uv', b.u, 2); f('color', b.c, 3); return g };
+const ONE4 = [1, 1, 1, 1];
 const FACES = [ // normal, then corners: bottom-left, bottom-right, top-right, top-left
   [[0, 0, 1], [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]]], [[0, 0, -1], [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]]],
   [[1, 0, 0], [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]]], [[-1, 0, 0], [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]]],
   [[0, 1, 0], [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]]], [[0, -1, 0], [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]]]];
+const AOF = FACES.map(([n, v]) => { const ax = n[0] ? 0 : n[1] ? 1 : 2, a1 = (ax + 1) % 3, a2 = (ax + 2) % 3; return v.map(p => { const o = [0, 0, 0, 0, 0, 0]; o[a1] = p[a1] * 2 - 1; o[3 + a2] = p[a2] * 2 - 1; return o }) });
 const IRON = [.62, .66, .7], DARK = [.3, .3, .34], BROWN = RGB[1];
 
 // Build ship geometry. set = how much of each sail is let out, 0..1
@@ -114,19 +114,15 @@ function meshShip(d, set = 1, yMax = H) {
   const { t, r, c } = d, out = { solid: bucket(), glow: bucket(), glass: bucket(), sail: bucket() };
   const get = (x, y, z) => inB(x, y, z) && y < yMax ? t[ix(x, y, z)] : 0;
   const full = (x, y, z) => { const k = get(x, y, z); return k && B[k].full ? 1 : 0 };
+  const FB = new Uint8Array(N); for (let i = 0; i < N; i++) { const k = t[i]; FB[i] = k && B[k].full && (i / (W * L) | 0) < yMax ? 1 : 0 } const fullI = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < L ? FB[x + W * (z + L * y)] : 0;
   for (let y = 0; y < yMax; y++) for (let z = 0; z < L; z++) for (let x = 0; x < W; x++) {
     const i = ix(x, y, z), k = t[i]; if (!k) continue;
     const b = B[k], col = b.tint ? RGB[c[i]] : WHITE, o = [x, y, z], R = r[i], S = out.solid, bx = (...a) => box(S, ...a, o, R);
     if (b.full || k === T.glass) {
       const dst = k === T.glass ? out.glass : b.glow ? out.glow : S;
-      for (const [n, v] of FACES) {
+      for (let fi = 0; fi < 6; fi++) { const [n, v] = FACES[fi];
         const nk = get(x + n[0], y + n[1], z + n[2]); if (nk && (B[nk].full || nk === k)) continue;
-        const sh = v.map(p => {
-          if (b.glow) return 1;
-          const s = [0, 1, 2].map(a => p[a] * 2 - 1), ax = n[0] ? 0 : n[1] ? 1 : 2, a1 = (ax + 1) % 3, a2 = (ax + 2) % 3;
-          const q = (u, w) => { const e = [x + n[0], y + n[1], z + n[2]]; e[a1] += u; e[a2] += w; return full(...e) };
-          const A = q(s[a1], 0), C = q(0, s[a2]), D = q(s[a1], s[a2]); return 1 - (A && C ? 3 : A + C + D) * .14;
-        });
+        let sh; if (b.glow) sh = ONE4; else { sh = [0, 0, 0, 0]; const bx_ = x + n[0], by_ = y + n[1], bz_ = z + n[2], O = AOF[fi]; for (let vi = 0; vi < 4; vi++) { const o_ = O[vi], A = fullI(bx_ + o_[0], by_ + o_[1], bz_ + o_[2]), C = fullI(bx_ + o_[3], by_ + o_[4], bz_ + o_[5]), D = fullI(bx_ + o_[0] + o_[3], by_ + o_[1] + o_[4], bz_ + o_[2] + o_[5]); sh[vi] = 1 - (A && C ? 3 : A + C + D) * .14 } }
         poly(dst, v.map(p => [x + p[0], y + p[1], z + p[2]]), k === T.log && n[1] ? 2 : k === T.glass ? 4 : b.tile, col, x + .5, y + .5, z + .5, sh);
       }
       continue;
