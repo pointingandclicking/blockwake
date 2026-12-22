@@ -7,7 +7,7 @@ save.heat = 0; save.seized = 0; save.seizedSz = 0; save.pardon = 0;
 const Navy = (() => {
   const K = {}, FLEET = [[], ['cutter'], ['frigate', 'cutter'], ['frigate', 'frigate', 'cutter'], ['liner', 'liner', 'frigate', 'cutter'], ['flagship', 'flagship', 'liner', 'frigate']], SAY = ['', 'A Royal Navy cutter is', 'A Royal Navy patrol is', 'A Royal Navy squadron is', 'A Royal Navy battle group is', 'The Royal Navy’s battle fleet is'], HMS = ['Relentless', 'Sovereign', 'Vengeance', 'Intrepid', 'Resolute', 'Thunderer', 'Defiance', 'Steadfast', 'Audacious', 'Implacable'], FEE = [0, 250, 700, 1400, 2400, 3600], SEA_LEGS = 3;
   let next = 45, warn = 0, size = 0, lostT = 0, shown = 0;
-  const navy = S => !!(FOE[S.foe] && FOE[S.foe].navy), about = () => foes.filter(S => navy(S) && !S.gone && !S.dead), far_ = S => Math.hypot(S.x - here().x, S.z - here().z);
+  const navy = S => !!(FOE[S.foe] && FOE[S.foe].navy), about = () => foes.filter(S => navy(S) && !S.gone && !S.dead && !(S.patrol && !S.alert)), far_ = S => Math.hypot(S.x - here().x, S.z - here().z);
   K.stars = () => clamp(Math.floor(save.heat / 20), 0, 5); K.ships = () => about().filter(S => !S.gh || far_(S) < 450).length; K.is = navy;
   // How many of them may close in on you at once. The rest wait their turn further out
   K.room = () => Math.min(about().filter(S => !S.gh).length, K.stars() > 3 ? 4 : 3);
