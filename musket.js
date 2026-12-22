@@ -12,7 +12,7 @@ const Musket = (() => {
     box(b, -.006, -.06, -.04, .006, -.045, .04, 16, BRASS); tube(b, .005, .005, -.95, -.08, STEEL2, 0, -.022); box(b, -.003, .045, -.98, .003, .058, -.97, 16, BRASS)
   });
   gun.visible = false; hR.add(gun);
-  K.has = () => !!(save.gear && save.gear.musket); K.ready = () => loaded; K.loading = () => !loaded; K.kick = () => kick;
+  K.has = () => !!(save.gear && save.gear.musket); K.ready = () => loaded; K.loading = () => !loaded; K.prog = () => loaded ? -1 : clamp(1 - (loadAt - clock) / 3.6, 0, 1); K.kick = () => kick;
   K.step = dt => {
     kick = Math.max(0, kick - dt * 2.5);
     gun.visible = vm.visible && !pl.carry && ITEMS[pl.item] && ITEMS[pl.item].n === 'Musket' && K.has();
