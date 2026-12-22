@@ -22,7 +22,7 @@ const BUILD = [
 const BB = Object.fromEntries(BUILD.map(b => [b.k, b]));
 const worth = () => save.gold + (save.vault || 0) + SHOP.reduce((a, s) => a + (save.owned.includes(s.n) ? s.price : 0), 0) + UPG.reduce((a, u) => a + u.c.slice(0, lv(u.k)).reduce((x, y) => x + y, 0), 0) + (save.isle ? 5000 : 0) + Bank.bonded() - Bank.owed();
 const canBuyIsle = () => worth() >= 6000 || SHOP.some(s => s.price >= 2600 && save.owned.includes(s.n)), built = k => !!(save.isle && save.isle.b.includes(k));
-const income = () => save.isle ? BUILD.reduce((a, b) => a + (built(b.k) ? (b.inc || 0) * Gov.mult(b.k) : 0), 0) : 0, bankCap = () => income() * (built('store') ? 20 * Gov.storeK() : 20);
+const income = () => save.isle ? Math.round(BUILD.reduce((a, b) => a + (built(b.k) ? (b.inc || 0) * Gov.mult(b.k) : 0), 0) * Gov.mood()) : 0, bankCap = () => income() * (built('store') ? 20 * Gov.storeK() : 20);
 
 /* ---------- raising buildings ---------- */
 const jettyDir = I => { if (I.jd != null) return I.jd; let best = 0, bs = 1e9; const h0 = I.h0 || I.h, g = (x, z) => { const i = Math.floor((x - I.x) / CELL + I.n / 2), j = Math.floor((z - I.z) / CELL + I.n / 2); return i < 0 || j < 0 || i >= I.n || j >= I.n ? -9 : h0[j * I.n + i] }; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; let r = 0; for (let q = I.R * 1.3; q > 5; q -= 1.5) if (g(I.x + Math.sin(a) * q, I.z + Math.cos(a) * q) >= 1) { r = q; break } const clear = islands.every(J => J === I || Math.hypot(I.x + Math.sin(a) * (I.R + 60) - J.x, I.z + Math.cos(a) * (I.R + 60) - J.z) > J.R + 45); if (r < bs && clear) { bs = r; best = a } } I.jr = bs; return I.jd = best };
