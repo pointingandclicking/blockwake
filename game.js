@@ -341,7 +341,7 @@ function leaveHelm() { pl.mode = 'deck'; pl.on = null; pl.p.copy(deckSpot(me)); 
 function takeHelm() { pl.mode = 'helm'; pl.yaw = me.h; pl.pitch = -.22; me.anchor = false }
 // What E does right now
 function action() {
-  if (me.dead || pl.mode === 'leap') return null; if (pl.mode === 'room') return Room.action(); const talk = townTalk(); if (talk) return talk; const hall = Hall.action(); if (hall) return hall; const op = Outposts.action(); if (op) return op; const ld = Lands.action() || Standing.action() || Homes.action() || Harbour.action(); if (ld) return ld;
+  if (me.dead || pl.mode === 'leap') return null; if (pl.mode === 'room') return Room.action(); const talk = townTalk(); if (talk) return talk; const hall = Hall.action(); if (hall) return hall; const op = Outposts.action(); if (op) return op; const ld = Lands.action() || Standing.action() || Homes.action() || Harbour.action() || Gov.action(); if (ld) return ld;
   if (pl.down) return null; { const rv = Live.revive && Live.revive(); if (rv) return rv }
   if (pl.on) return Board.action() || Deep.tail(); const sea_ = Deep.action() || Deep.chum(); if (sea_) return sea_; const extra = worldAction(); if (extra) return extra; const bt = Bots.action(); if (bt) return bt;
   if (pl.mode === 'helm') { if (inPort()) return { l: loot.length ? `Dock: repair, upgrade, sell ${loot.length} loot` : (boxVal() && Math.hypot(me.x, me.z) < 108 ? 'Dock and bank your strongbox' : 'Dock: repair and upgrade'), f: dock }; return { l: 'Leave the helm', f: () => { setScope(false); me.hold = me.h; leaveHelm(); if (me.anchor || me.set === 0) return; toast(has('helm') ? (wp ? 'Helmsman: aye, making for the mark' : 'Helmsman: holding this course') : 'Wheel lashed. She’ll hold this course and speed. X drops the anchor.') } } }
@@ -390,6 +390,7 @@ const tallest = S => { for (let i = N - 1; i >= 0; i--) if (S.t[i]) return (i / 
 let sailK = 0; function fadeSails(dt, k) { sailK = lerp(sailK, k, 1 - Math.exp(-(dt || 1) * 5)); const m = me.mesh.sail; if (m.material === M.sail) { m.material = M.sail.clone() } const q = m.material, o = 1 - sailK * .72; q.map = M.sail.map; q.transparent = o < .98; q.opacity = o; q.depthWrite = o > .9 }
 const camT = new V3(), look = new V3(), hold = new THREE.Mesh(crateGeo, M.solid); hold.scale.setScalar(.55); hold.visible = false; scene.add(hold);
 function camera(dt) {
+  if (Gov.cam()) return;
   let d; me.crew.visible = !!me.helm && (pl.mode === 'helm' || mode === 'title'); hold.visible = false; if (!(mode === 'title' || pl.mode === 'helm' && mode === 'sea') && hands.helm && mode === 'sea') me.crew.visible = false; scopeCam(); handView(dt);
   if (pl.mode !== 'helm' || pl.scope || mode !== 'sea') fadeSails(dt, 0); if (mode === 'title') { const a = clock * .06 + 2.5, r = 34; cam.position.set(me.x + Math.sin(a) * r, 11 + Math.sin(clock * .1) * 2, me.z + Math.cos(a) * r); cam.lookAt(me.x, 5.5, me.z); return }
   if (mode === 'yard') { UI.yardCam(); return }
