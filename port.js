@@ -11,10 +11,11 @@ const Port = (() => {
   K.info = () => info;
 
   /* ---------- the port itself: a stone quay on piles, warehouses, cranes, berths, people ---------- */
-  const spot = () => { const M_ = islands.find(I => I.name === 'Port Sovereign') || { x: 0, z: 1330, R: 215 };
-    for (let k = 0; k < 120; k++) { const a = Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .07 + .9, r = M_.R + 150 + (k > 60 ? 60 : 0), x = M_.x + Math.sin(a) * r, z = M_.z + Math.cos(a) * r;
-      if (Math.hypot(x, z) < WORLD - 90 && islands.every(I => I === M_ ? Math.hypot(I.x - x, I.z - z) > I.R + 70 : Math.hypot(I.x - x, I.z - z) > I.R + 120)) return { x, z } }
-    return { x: M_.x - 300, z: M_.z - 260 } };
+  /* open water in the south-west, well away from Port Sovereign, the Rookery and the trading posts */
+  const spot = () => { const away = [...islands.filter(I => I.name === 'Port Sovereign' || I.name === 'Blackwater Rookery').map(I => [I.x, I.z, I.R + 420]), ...((typeof Outposts !== 'undefined' && Outposts.list) || []).map(o => [o.x, o.z, 260])];
+    for (let k = 0; k < 160; k++) { const a = -2.3 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .045, r = WORLD * (k > 80 ? .5 : .6), x = Math.sin(a) * r, z = Math.cos(a) * r;
+      if (Math.hypot(x, z) < WORLD - 90 && islands.every(I => Math.hypot(I.x - x, I.z - z) > I.R + 120) && away.every(([ax, az, ar]) => Math.hypot(ax - x, az - z) > ar)) return { x, z } }
+    return { x: Math.sin(-2.3) * WORLD * .6, z: Math.cos(-2.3) * WORLD * .6 } };
   function build() {
     const b = bucket(), q = bucket(), o = P, B_ = (x0, y0, z0, x1, y1, z1, c, t = 0) => box(b, o.x + x0, y0, o.z + z0, o.x + x1, y1, o.z + z1, t, c), L_ = (x0, y0, z0, x1, y1, z1) => box(q, o.x + x0, y0, o.z + z0, o.x + x1, y1, o.z + z1, 16, [1, .84, .5]);
     /* the quay: stone deck on piles, timber berths out the front */
@@ -67,7 +68,7 @@ const Port = (() => {
     for (const g of P.moored) { g.position.y = Math.sin(T * .8 + g.position.x) * .12 - .2; g.rotation.z = Math.sin(T * .6 + g.position.x) * .015 }
     for (const m of P.men) { m.a += dt * .25; const x = P.x + m.x0 + Math.sin(m.a) * m.r, z = P.z + m.z0 + Math.cos(m.a * .7) * 2; const f = m.f; const dx = x - f.position.x, dz = z - f.position.z; f.position.set(x, 2, z); if (dx || dz) f.rotation.y = Math.atan2(dx, dz); idleP(f, T, false); const u = f.userData, w = Math.sin(T * 7 + m.x0); u.l.rotation.x = w * .5; u.r.rotation.x = -w * .5 }
     /* the Crown's own trade, always coming and going between the port and the mainland */
-    const M_ = islands.find(I => I.name === 'Port Sovereign'); if (M_) for (const t of P.traffic) { const f = (T / 240 + t.ph) % 1, out = f < .5, k = out ? f * 2 : 2 - f * 2, sx = P.x + 40, sz = P.z + 70, a = Math.atan2(M_.x - sx, M_.z - sz), ex = M_.x - Math.sin(a) * (M_.R + 40), ez = M_.z - Math.cos(a) * (M_.R + 40); t.g.position.set(lerp(sx, ex, k) + (out ? 14 : -14) * Math.cos(a), Math.sin(T + t.ph * 9) * .15 - .2, lerp(sz, ez, k) - (out ? 14 : -14) * Math.sin(a)); t.g.rotation.y = out ? a : a + Math.PI }
+    const M_ = islands.find(I => I.name === 'Port Sovereign'); if (M_) for (const t of P.traffic) { const f = (T / 240 + t.ph) % 1, out = f < .5, k = out ? f * 2 : 2 - f * 2, sx = P.x + 40, sz = P.z + 70, a = Math.atan2(M_.x - sx, M_.z - sz), ex = sx + Math.sin(a) * 420, ez = sz + Math.cos(a) * 420; t.g.position.set(lerp(sx, ex, k) + (out ? 14 : -14) * Math.cos(a), Math.sin(T + t.ph * 9) * .15 - .2, lerp(sz, ez, k) - (out ? 14 : -14) * Math.sin(a)); t.g.rotation.y = out ? a : a + Math.PI }
     /* ships can't sail through the quay */
     for (const S of [me, ...foes]) { if (S.gone) continue; const hw = S.hy.wid / 2, lx = S.x - P.x, lz = S.z - P.z;
       if (Math.abs(lx) < 34 + hw && Math.abs(lz) < 16 + hw) { if (34 + hw - Math.abs(lx) < 16 + hw - Math.abs(lz)) S.x = P.x + (lx < 0 ? -1 : 1) * (34 + hw); else S.z = P.z + (lz < 0 ? -1 : 1) * (16 + hw); S.v *= .6 }

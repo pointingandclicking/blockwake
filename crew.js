@@ -9,7 +9,7 @@ const Crew = (() => {
   K.patched = v => { const m = carp(); const from = m.visible ? m.position.clone().add(SH) : (me.helm ? new V3(me.helm.x + .5, me.helm.y, me.helm.z + .5) : v.clone()); job = { from, to: new V3(v.x, Math.floor(v.y) + 1, v.z), t: 0 }; idle = 12; m.visible = mode === 'sea' };
   // No carpenter hired? A ship's boy still patches the worst of it, slowly, as long as there are planks aboard
   K.step = dt => {
-    if (mode === 'sea' && !me.dead && !has('fix') && pl.mode !== 'land' && me.broken().length && save.planks > 10 + Trade.heft() && (boyT -= dt) < 0) { boyT = 4 * Board.underFire(); const p = me.repair(); if (p) { Trade.patch(p); SFX.hammer(); K.patched(p) } }
+    if (mode === 'sea' && !me.dead && !has('fix') && !has('fix2') && pl.mode !== 'land' && me.broken().length && save.planks > 10 + Trade.heft() && (boyT -= dt) < 0) { boyT = 4 * Board.underFire(); const p = me.repair(); if (p) { Trade.patch(p); SFX.hammer(); K.patched(p) } }
     if (car && car.visible) { const u = car.userData; if (job) { job.t += dt; const k = clamp(job.t / .7, 0, 1); at(car, job.from.clone().lerp(job.to, eio(k))); car.position.y += Math.abs(Math.sin(k * Math.PI)) * .5; car.rotation.y = Math.atan2(job.to.x - job.from.x, job.to.z - job.from.z) || car.rotation.y; const h = k >= 1 ? Math.sin(job.t * 14) : 0; u.r.rotation.x = k >= 1 ? -1.6 + h * .7 : 0; u.l.rotation.x = k >= 1 ? -.6 : 0; if (job.t > 1.9) job = null } else { idleP(car, clock); if ((idle -= dt) < 0 || mode !== 'sea') car.visible = false } }
     chops(dt); for (const p of window.Live ? Live.peers.values() : []) draw(p, dt)
   };
