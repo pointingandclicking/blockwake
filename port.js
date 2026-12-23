@@ -38,29 +38,30 @@ const Port = (() => {
   }
   /* a cargo ship: hull, deck house, one or two masts and crates on deck */
   const GEO = {};
-  /* the guild's cargo ships: their own shapes and a green-and-cream merchant livery that no pirate or navy ship wears.
-     sloop: small, green hull, one mast with a tall fore-and-aft sail, barrels on deck.
-     brig: red hull with a cream stripe, two masts of striped square sails, a cargo boom and crates.
+  /* the guild's cargo ships: one livery for all of them (teal hull, cream band, gold trim, cream-and-green sails, the
+     checked guild flag), which no pirate or navy ship wears, and three different shapes.
+     sloop: small, one mast with a tall fore-and-aft sail, barrels on deck.
+     brig: two masts of striped square sails, a cargo boom and crates.
      heavy trader: a long, broad teal hull with a cream band and gold trim, painted window band, a tall stern castle with lit windows,
      three masts of guild-green sails, stacked cargo and a bowsprit with a jib. */
-  const GUILD = [.12, .45, .3], CREAM = [.95, .9, .76], GOLD = [.9, .72, .25];
+  const GUILD = [.12, .45, .3], CREAM = [.95, .9, .76], GOLD = [.9, .72, .25], TEAL = [.05, .36, .4];
   function cargoMesh(k) { if (!GEO[k]) { const b = bucket(), q = bucket(), B = (x0, y0, z0, x1, y1, z1, c, t = 0) => box(b, x0, y0, z0, x1, y1, z1, t, c), Lit = (x0, y0, z0, x1, y1, z1) => box(q, x0, y0, z0, x1, y1, z1, 16, [1, .85, .5]);
       /* a hull that narrows to the bow: slices along z */
       const hull = (L, W, H, col, keel, band) => { for (let i = 0; i < 10; i++) { const z0 = -L + i * L * .2, z1 = z0 + L * .2, f = i < 7 ? 1 : 1 - (i - 6) * .22, w = W * f; B(-w, -1.2, z0, w, H, z1, col); B(-w * .8, -1.8, z0, w * .8, -1.2, z1, keel); if (band) B(-w - .03, H - .9, z0, w + .03, H - .5, z1, band, 16) } };
       const flag = (x, y, z) => { B(x, y, z, x + .05, y + 1.6, z + .05, [.3, .2, .12]); for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) B(x + .05 + c * .6, y + .5 + r * .5, z, x + .65 + c * .6, y + 1 + r * .5, z + .04, (r + c) % 2 ? GUILD : CREAM, 16) };
       const crate = (x, y, z, sz, col) => B(x, y, z, x + sz, y + sz, z + sz, col || [.75, .55, .32], 6), barrel = (x, y, z) => { B(x - .35, y, z - .35, x + .35, y + .9, z + .35, [.55, .36, .2], 1); B(x - .38, y + .2, z - .38, x + .38, y + .28, z + .38, [.3, .3, .32]); B(x - .38, y + .62, z - .38, x + .38, y + .7, z + .38, [.3, .3, .32]) };
-      if (k === 'sloop') { hull(5.5, 1.7, 1.4, GUILD, [.2, .15, .1], CREAM); B(-1.5, 1.4, -5.3, 1.5, 1.6, 4, [.6, .45, .3]);
-        B(-.9, 1.4, -4.8, .9, 2.6, -2.6, CREAM); B(-1, 2.6, -5, 1, 2.8, -2.4, GUILD);
+      if (k === 'sloop') { hull(5.5, 1.7, 1.4, TEAL, [.15, .1, .07], CREAM); B(-1.5, 1.4, -5.3, 1.5, 1.6, 4, [.6, .45, .3]);
+        B(-.9, 1.4, -4.8, .9, 2.6, -2.6, CREAM); B(-1, 2.6, -5, 1, 2.8, -2.4, GOLD);
         B(-.12, 1.4, .8, .12, 11, 1.04, [.36, .24, .15]); for (let i = 0; i < 8; i++) { const h = 2.5 + i * 1, w = 3.6 - i * .4; B(-.04, h, .9 - w, .04, h + 1, .9, i % 3 === 2 ? GUILD : CREAM, 16) } B(-.06, 2.3, -3.2, .06, 2.45, 1, [.36, .24, .15]);
         for (const [x, z] of [[-.8, 2], [.8, 2], [-.8, 3.2], [.8, 3.2]]) barrel(x, 1.6, z); flag(.1, 11, 1) }
-      else if (k === 'brig') { hull(7.4, 2.3, 1.7, [.62, .14, .12], [.2, .12, .08], CREAM); B(-2.1, 1.7, -7, 2.1, 1.9, 5.6, [.62, .46, .3]);
-        B(-1.8, 1.7, -6.8, 1.8, 3.2, -4.4, CREAM); B(-1.9, 3.2, -7, 1.9, 3.4, -4.2, [.62, .14, .12]); for (const x of [-1.2, 0, 1.2]) Lit(x - .3, 2.2, -6.85, x + .3, 2.8, -6.78);
-        for (const [z, h] of [[-1.8, 13], [3.2, 12]]) { B(-.15, 1.7, z - .15, .15, h, z + .15, [.36, .24, .15]); for (const [y0, y1, w] of [[4, 7, 3.4], [7.6, 10, 2.8], [10.5, h - .6, 2]]) { for (let s_ = 0; s_ < 4; s_++) B(-w + s_ * w / 2, y0, z + .2, -w + (s_ + 1) * w / 2, y1, z + .3, s_ % 2 ? [.92, .55, .2] : CREAM, 16); B(-w - .2, y1, z + .1, w + .2, y1 + .15, z + .3, [.36, .24, .15]) } }
+      else if (k === 'brig') { hull(7.4, 2.3, 1.7, TEAL, [.15, .1, .07], CREAM); B(-2.1, 1.7, -7, 2.1, 1.9, 5.6, [.62, .46, .3]);
+        B(-1.8, 1.7, -6.8, 1.8, 3.2, -4.4, CREAM); B(-1.9, 3.2, -7, 1.9, 3.4, -4.2, GOLD); for (const x of [-1.2, 0, 1.2]) Lit(x - .3, 2.2, -6.85, x + .3, 2.8, -6.78);
+        for (const [z, h] of [[-1.8, 13], [3.2, 12]]) { B(-.15, 1.7, z - .15, .15, h, z + .15, [.36, .24, .15]); for (const [y0, y1, w] of [[4, 7, 3.4], [7.6, 10, 2.8], [10.5, h - .6, 2]]) { for (let s_ = 0; s_ < 4; s_++) B(-w + s_ * w / 2, y0, z + .2, -w + (s_ + 1) * w / 2, y1, z + .3, s_ % 2 ? GUILD : CREAM, 16); B(-w - .2, y1, z + .1, w + .2, y1 + .15, z + .3, [.36, .24, .15]) } }
         B(-.1, 2.2, .4, .1, 2.4, 5.6, [.36, .24, .15]); B(-.03, 2.4, 5.4, .03, 2.4 + .05, 5.6, [.8, .8, .8]); crate(-.45, .9, 5, .9);
         for (const [x, z, c] of [[-1.6, -.2, null], [.4, -.2, [.5, .62, .7]], [-1.6, 1.1, [.55, .3, .2]], [.4, 1.1, null], [-.6, .4, null]]) crate(x, 1.9, z, 1.2, c); crate(-.6, 3.1, .4, 1.1, GUILD); flag(.15, 13, -1.8) }
-      else { hull(10, 3.1, 2.4, [.05, .36, .4], [.15, .1, .07], CREAM); B(-3, 2.4, -9.6, 3, 2.6, 7.8, [.66, .5, .34]);
+      else { hull(10, 3.1, 2.4, TEAL, [.15, .1, .07], CREAM); B(-3, 2.4, -9.6, 3, 2.6, 7.8, [.66, .5, .34]);
         for (let z = -8; z < 7; z += 1.4) for (const x of [-3.13, 3.05]) Lit(x, 1, z, x + .08, 1.5, z + .7);
-        /* stern castle */ B(-2.9, 2.6, -9.8, 2.9, 5.4, -6, [.05, .36, .4]); B(-3, 5.4, -10, 3, 5.7, -5.8, GOLD); B(-2.6, 5.7, -9.8, 2.6, 7.4, -7.6, CREAM); B(-2.8, 7.4, -10, 2.8, 7.6, -7.4, [.05, .36, .4]); for (const x of [-2, -.7, .6, 1.9]) { Lit(x, 3.4, -9.86, x + .6, 4.6, -9.8); Lit(x, 6, -9.86, x + .5, 7, -9.8) } B(-.3, 7.6, -9.4, .3, 8.4, -8.8, GOLD); Lit(-.2, 7.7, -9.5, .2, 8.2, -9.3);
+        /* stern castle */ B(-2.9, 2.6, -9.8, 2.9, 5.4, -6, TEAL); B(-3, 5.4, -10, 3, 5.7, -5.8, GOLD); B(-2.6, 5.7, -9.8, 2.6, 7.4, -7.6, CREAM); B(-2.8, 7.4, -10, 2.8, 7.6, -7.4, TEAL); for (const x of [-2, -.7, .6, 1.9]) { Lit(x, 3.4, -9.86, x + .6, 4.6, -9.8); Lit(x, 6, -9.86, x + .5, 7, -9.8) } B(-.3, 7.6, -9.4, .3, 8.4, -8.8, GOLD); Lit(-.2, 7.7, -9.5, .2, 8.2, -9.3);
         for (const [z, h] of [[-4.5, 17], [1, 19], [6, 15]]) { B(-.2, 2.6, z - .2, .2, h, z + .2, [.36, .24, .15]); for (const [y0, y1, w] of [[5, 9, 4.4], [9.6, 13, 3.6], [13.5, h - .8, 2.6]]) { B(-w, y0, z + .25, w, y1, z + .38, [.93, .9, .8], 16); B(-w * .35, y0 + (y1 - y0) * .3, z + .39, w * .35, y0 + (y1 - y0) * .7, z + .42, GUILD, 16); B(-w - .2, y1, z + .15, w + .2, y1 + .18, z + .35, [.36, .24, .15]) } }
         /* bowsprit and jib */ B(-.15, 2.4, 8, .15, 2.7, 13, [.36, .24, .15]); for (let i = 0; i < 6; i++) B(-.04, 3 + i * 1.6, 8 + i * .2, .04, 4.6 + i * 1.6, 12.6 - i * .9, CREAM, 16);
         /* cargo stacked amidships */ for (let x = -2.4; x < 2; x += 1.5) for (let z = -3.4; z < 4.4; z += 1.5) { const n = 1 + ((x * 7 + z * 3) & 1); for (let h = 0; h < n; h++) crate(x, 2.6 + h * 1.4, z, 1.4, [[.75, .55, .32], [.5, .62, .7], GUILD, [.6, .3, .2]][(h + Math.round(x + z)) & 3]) }

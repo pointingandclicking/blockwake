@@ -22,6 +22,16 @@ const UK = (() => {
   /* strip: [[ic, label, value, tone]] */
   K.strip = list => { const s = mk('div', 'ukStrip'); for (const [ic, l, v, tone] of list) { const d = mk('div', 'ukSt' + (tone ? ' ' + tone : '')); d.append(mk('i', '', ic), mk('b', '', v), mk('small', '', l)); s.append(d) } return s };
   K.head = t => mk('h3', 'ukH', t);
+  /* every older menu row gets the same card look and an icon picked from its title */
+  const IC = [[/^jetty/i, '🛶'], [/^roads/i, '🛤️'], [/^cottages/i, '🏠'], [/builders/i, '🏗️'], [/warehouse/i, '🏬'], [/^farm/i, '🌾'], [/^tower|watchtower/i, '🗼'], [/^mine/i, '⛏️'], [/^manor/i, '🏰'], [/^mill|lumber|^planks/i, '🪵'], [/^forge/i, '🔥'], [/^store/i, '🏪'], [/festival|party|firework/i, '🎆'], [/casino|blackjack|dice|wheel|slots|chips/i, '🎲'], [/harbourmaster|job|order|bounty board|contract|delivery|deliver/i, '📜'], [/tavern|salty dog|drink|rum|stew/i, '🍺'], [/bank|vault|loan|savings|insurance|deed/i, '🏦'], [/quartermaster|store|shop|stall|market|goods|trader|sell|buy/i, '🏪'], [/shipwright|carpenter|repair|timber|plank/i, '🔨'], [/shipyard|ship|hull|scraping|bracing|sloop|brig|galleon|junk|frigate/i, '⛵'], [/smith|cutlass|sword|pistol|musket|boots|coat|helmet/i, '⚔️'], [/curio|treasure|map|relic|rare/i, '🗺️'], [/fruit|banana|food|farm|harvest/i, '🍌'],
+    [/gunner|cannon|gun|shot|barrel|rifled/i, '💣'], [/shipwright|carpenter|repair|timber|plank/i, '🔨'], [/helm|rudder|wheel/i, '☸️'], [/lookout|spyglass|crow/i, '🔭'], [/swordhand|bruiser|brute|marksman|fighter|crew|hand/i, '🧑‍✈️'], [/surgeon|doctor|medic/i, '🩺'], [/rigging|sail|canvas|cloth/i, '⛵'], [/pump|bilge|flood/i, '💧'], [/ram/i, '🐏'], [/hold|cargo|loot/i, '📦'], [/harpoon|whale|shark/i, '🐋'],
+    [/island|isle|cottage|jetty|road|manor|tower|mill|mine|forge|yard/i, '🏝️'], [/flag|colours/i, '🏴'], [/navy|crown|marque|wanted|heat/i, '👑'], [/visit|guest|captain/i, '🧭'], [/iron|ore/i, '⛓️'], [/gold|coin|money|purse|pay/i, '💰']];
+  K.icon = t => (IC.find(([re]) => re.test(t || '')) || [0, '⚓'])[1];
+  const TAB = { town: '🏘️', goods: '⚖️', jobs: '📜', crew: '🧑‍✈️', upg: '⚙️', sale: '⛵', isle: '🏝️', vis: '🧭', flag: '🏴', cas: '🎲' };
+  function dress(root) { for (const d of root.querySelectorAll('.modal .up:not(.ukCard):not(.ukA)')) { d.classList.add('ukA'); if (d.closest('#ivP')) continue; const t = (d.querySelector('b') || d).textContent; const i = mk('div', 'ukIc', K.icon(t)); d.prepend(i) }
+    for (const b of root.querySelectorAll('[data-tab]:not(.ukA)')) { b.classList.add('ukA', 'ukTab'); const ic = TAB[b.dataset.tab]; if (ic) b.prepend(mk('i', '', ic)) } }
+  K.auto = () => { dress(document); new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches && n.matches('.up')) dress(n.parentElement || document); else dress(n) } }).observe(document.body, { childList: true, subtree: true }) };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', K.auto); else K.auto();
   K.note = (t, tone) => mk('div', 'ukNote' + (tone ? ' ' + tone : ''), t);
   return K
 })();
