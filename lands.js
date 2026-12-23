@@ -199,7 +199,7 @@ const Lands = (() => {
   K.step = dt => { if (mode !== 'sea') return; const p = cam.position, dA = Math.hypot(p.x - A.x, p.z - (A.z - 120)), dB = Math.hypot(p.x - B.x, p.z - B.z), t = clock;
     if (!built && (dA < 650 || dB < 600)) { built = true; gA = new THREE.Group(); gB = new THREE.Group(); scene.add(gA, gB); buildMain(); buildRook(); boards(gA, A); boards(gB, B) }
     if (built) { gA.visible = dA < 700 && pl.mode !== 'room'; gB.visible = dB < 520 && pl.mode !== 'room' }
-    const fa = clamp((dA - 300) / 260, 0, 1); far.visible = fa > 0 && pl.mode !== 'room'; if (far.visible) { _c.copy(scene.fog.color).multiplyScalar(.78); hazeM.color.copy(_c); hazeM.opacity = fa * .9 } bank.visible = dB > 150 && pl.mode !== 'room'; const fb = clamp((dB - 150) / 150, 0, 1); for (const m of fogMs) m.opacity = m.userData.o * fb * 1.6;
+    far.visible = false; bank.visible = dB > 150 && dB < 640 && pl.mode !== 'room'; const fb = clamp((dB - 150) / 150, 0, 1) * clamp((640 - dB) / 140, 0, 1); for (const m of fogMs) m.opacity = m.userData.o * fb * 1.6;
     for (const [g, sp, m] of spin) { g.rotation.y += dt * sp; m.opacity = .04 + .22 * (1 - clamp(sun.intensity / 1.1, 0, 1)) }
     if (built && (gA.visible || gB.visible)) for (const f of folk) { const vis = Math.hypot(f.m.position.x - p.x, f.m.position.z - p.z) < 130; f.m.visible = vis; if (!vis) continue; f.t += dt; const u = f.m.userData;
       if (f.k === 'walk') { f.x += f.d * dt * 1.3; if (f.x > f.x1 || f.x < f.x0) f.d *= -1; f.m.position.x = f.x; f.m.rotation.y = f.d > 0 ? Math.PI / 2 : -Math.PI / 2; const w = Math.sin(f.t * 6); if (u.l) { u.l.rotation.x = w * .5; u.r.rotation.x = -w * .5 } }

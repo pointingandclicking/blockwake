@@ -49,7 +49,7 @@ const Harbour = (() => {
 
   /* ---------- who the towers shoot at ---------- */
   const hostile = () => !me.dead && mode === 'sea' && (angry > clock || (typeof Standing !== 'undefined' && Standing.outlaw()) || warnT > WARN);
-  function provoke(why) { if (angry > clock) { angry = clock + 600; return } angry = clock + 600; Navy.add(100); SFX.horn(); toast(why || 'You’ve fired on the Royal Harbour! Every tower is on you, and the battle fleet is coming.'); if (window.Chat) Chat.note('⚔ You attacked the Royal Harbour. The Crown’s battle fleet has been sent.') }
+  function provoke(why) { guardsOut(); if (angry > clock) { angry = clock + 600; return } angry = clock + 600; Navy.add(100); SFX.horn(); toast(why || 'You’ve fired on the Royal Harbour! Every tower is on you, and the battle fleet is coming.'); if (window.Chat) Chat.note('⚔ You attacked the Royal Harbour. The Crown’s battle fleet has been sent.') }
   K.ball = (p, pow) => { if (!A) return false; const [x, z] = loc(p.x, p.z); if (Math.abs(x) > 200 || z > -60 || z < -240) { for (let i = 2; i < towers.length; i++) { const t = towers[i]; if (!towerDown(i) && Math.hypot(p.x - t.x, p.z - t.z) < 4.5 && p.y > t.y - 9 && p.y < t.y + 3) return hitTower(i, pow) } return false }
     if (!broken() && Math.abs(x) < 11.5 && Math.abs(z + 202) < 2.5 && p.y > -1 && p.y < 12.5) { gHp -= pow; for (let k = 0; k < 8; k++) puff(p.x, p.y, p.z, rr(4), 2 + Math.random() * 3, rr(4), .3, 1, [.35, .33, .3], 9); SFX.crack(.7); provoke(); if (gHp <= 0) { rs().g = now() + DOWN; gHp = GATE_HP; store(); SFX.boom(1); SFX.horn(); for (let k = 0; k < 40; k++) puff(p.x + rr(10), 2 + Math.random() * 8, p.z + rr(2), rr(6), 3 + Math.random() * 5, rr(6), .5, 2, [.3, .27, .24], 9); toast('The Royal Harbour gate is smashed! The treasury quay is open. Get in and get out.'); if (window.Chat) Chat.note('⚔ You broke the Royal Harbour gate.') } return true }
     for (let i = 0; i < towers.length; i++) { const t = towers[i]; if (!towerDown(i) && Math.hypot(p.x - t.x, p.z - t.z) < 4.5 && p.y > t.y - 9 && p.y < t.y + 3) return hitTower(i, pow) } return false };
@@ -57,6 +57,14 @@ const Harbour = (() => {
   function fire(t, i, warn) { const o = new V3(t.x, t.y + 1.2, t.z), v = 66, D = Math.hypot(me.x - o.x, me.z - o.z), tt = D / 58, ax = warn ? me.x + Math.sin(me.h) * 34 : me.x + Math.sin(me.h) * me.v * tt, az = warn ? me.z + Math.cos(me.h) * 34 : me.z + Math.cos(me.h) * me.v * tt, dx = ax - o.x, dz = az - o.z, q = Math.hypot(dx, dz), hh = (warn ? 0 : 2.5) - o.y, w = v ** 4 - G_ * (G_ * q * q + 2 * hh * v * v); if (w < 0) return; const e = Math.atan((v * v - Math.sqrt(w)) / (G_ * q)) + (warn ? 0 : rr(.026)), a = Math.atan2(dx, dz) + (warn ? 0 : rr(.032));
     const g = t.guns[i % 2]; g.rotation.y = a; balls.push({ p: o, v: new V3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(v), o: { foe: 'fort' }, pow: warn ? 0 : 1.8, l: 8 }); SFX.boom(far(o)); for (let k = 0; k < 10; k++) puff(o.x, o.y, o.z, Math.sin(a) * 7 + rr(2), rr(1) + 1, Math.cos(a) * 7 + rr(2), .5, 1.2, [.85, .85, .82], -.4, .8) }
   const G_ = 15;
+  /* the harbour guard: the moment you fire on the gate or a tower, the Crown's heaviest ships come out of the harbour
+     mouth to defend it. A fresh squadron every few minutes while you keep at it. */
+  let guards = [], guardT = -999;
+  function guardsOut() { guards = guards.filter(S => !S.gone && !S.dead); if (guards.length >= 3 || clock - guardT < 150 && guards.length) return; guardT = clock;
+    const [mx, mz] = mouth(), wave = ['flagship', 'liner', 'liner', 'frigate', 'frigate'];
+    wave.forEach((k, i) => { const S = spawnFoe(k), s = i % 2 ? 1 : -1, o = Math.ceil(i / 2) * 26; S.x = mx + s * o; S.z = mz - 24 - Math.ceil(i / 2) * 14; if (islandAt(S.x, S.z, 4)) S.z -= 30; S.h = Math.PI; S.seek = 1; S.once = 1; S.angry = clock + 900; S.hguard = 1; guards.push(S) });
+    SFX.horn(); toast('The Royal Harbour guard is coming out: a first-rate, two ships of the line and two frigates. Run, or fight them under the towers.');
+    if (window.Chat) Chat.note('⚔ The Royal Harbour guard has sailed out after you.') }
 
   /* ---------- the Treasury break-in ---------- */
   const TRX = () => A.x - 31, TRZ = () => A.z - 90.2;
