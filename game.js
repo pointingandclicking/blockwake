@@ -53,12 +53,15 @@ const sea = new THREE.Mesh(new THREE.PlaneGeometry(1100, 1100, TOUCH ? 150 : 230
   float D=distance(wp,cameraPosition),near=1.-smoothstep(30.,200.,D);
   g=g*calm+(vec2(ns(p*.55+t*.5),ns(p*.55+9.-t*.45))-.5)*.34*near;
   vec3 n=normalize(vec3(-g.x,1.,-g.y)),v=normalize(cameraPosition-wp);float fr=pow(1.-max(dot(n,v),0.),4.);
-  float s=0.,foam=0.;for(int i=0;i<${NI};i++){float e=distance(p,isl[i].xy)-isl[i].z;s=max(s,1.-smoothstep(-6.,26.,e));foam=max(foam,(1.-smoothstep(0.,5.,abs(e+1.+sin(t*.8+ns(p*.12)*7.)*2.)))*step(.52,ns(p*.7+t*.2)));}
-  float wy=wp.y/max(1.,calm*1.25);vec3 c=mix(deep,shoal,s*.85+clamp(wy*.16,-.1,.22));c=mix(c,sky,fr*.62);
+  float s=0.,foam=0.,em=1e4;for(int i=0;i<${NI};i++){float e=distance(p,isl[i].xy)-isl[i].z;em=min(em,e);s=max(s,1.-smoothstep(-6.,26.,e));foam=max(foam,(1.-smoothstep(0.,5.,abs(e+1.+sin(t*.8+ns(p*.12)*7.)*2.)))*step(.52,ns(p*.7+t*.2)));}
+  float ew=em+(ns(wp.xz*.018)-.5)*34.+(ns(wp.xz*.06+3.)-.5)*10.,b1=1.-smoothstep(-5.,16.,ew),b2=1.-smoothstep(4.,52.,ew),b3=1.-smoothstep(28.,115.,ew);
+  float wy=wp.y/max(1.,calm*1.25),lum=dot(shoal,vec3(.3,.5,.2))/.62;vec3 teal=mix(deep,shoal,.5)+vec3(-.02,.03,.02)*lum,turq=shoal*vec3(.78,1.06,1.)+vec3(.0,.05,.03)*lum,mint=mix(shoal,vec3(.72,1.,.9),.5)*clamp(lum,.25,1.15);
+  vec3 c=mix(deep,teal,b3*.9);c=mix(c,turq,b2*.92);c=mix(c,mint,b1*.85);c+=(shoal-deep)*clamp(wy*.16,-.1,.22);
+  c+=mint*b2*.16*smoothstep(.55,.95,ns(wp.xz*.9+t*.55)*ns(wp.xz*.9+5.-t*.5)*2.2)*near;c=mix(c,sky,fr*.62);
   float sp=pow(max(dot(reflect(-sunDir,n),v),0.),90.);c+=sunC*(sp*.9+step(.986,ns(p*1.7+t*.7)*(.9+wy*.14))*.35*near);
   c=mix(c,vec3(.95,.99,1.)*(.35+.65*sunC.r),max(foam*.85,step(.88,ns(p*.35+t*.12)+wy*.17)*.5*near));
   if(!gl_FrontFacing)c=deep*1.2;
-  gl_FragColor=vec4(mix(c,sky,smoothstep(fogR.x,fogR.y,D)),mix(.93-.2*s,1.,max(fr,smoothstep(50.,150.,D))));}`
+  gl_FragColor=vec4(mix(c,sky,smoothstep(fogR.x,fogR.y,D)),mix(.93-.22*b1-.06*b2,1.,max(fr,smoothstep(50.,150.,D))));}`
 }));
 sea.frustumCulled = false; sea.renderOrder = 5; scene.add(sea);
 
