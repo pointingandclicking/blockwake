@@ -59,20 +59,26 @@ const Harbour = (() => {
   const G_ = 15;
   /* the harbour guard: the moment you fire on the gate or a tower, the Crown's heaviest ships come out of the harbour
      mouth to defend it. A fresh squadron every few minutes while you keep at it. */
-  let guards = [], guardT = -999;
-  function guardsOut() { guards = guards.filter(S => !S.gone && !S.dead); if (guards.length >= 3 || clock - guardT < 150 && guards.length) return; guardT = clock;
-    const [mx, mz] = mouth(), wave = ['flagship', 'liner', 'liner', 'frigate', 'frigate'];
+  let guards = [], guardT = -1e9;
+  function guardsOut() { guards = guards.filter(S => !S.gone && !S.dead); if (guards.length || clock - guardT < 1500) return; guardT = clock; Navy.hold(1500);
+    const [mx, mz] = mouth(), wave = ['flagship', 'flagship', 'liner', 'liner', 'frigate', 'frigate'];
     wave.forEach((k, i) => { const S = spawnFoe(k), s = i % 2 ? 1 : -1, o = Math.ceil(i / 2) * 26; S.x = mx + s * o; S.z = mz - 24 - Math.ceil(i / 2) * 14; if (islandAt(S.x, S.z, 4)) S.z -= 30; S.h = Math.PI; S.seek = 1; S.once = 1; S.angry = clock + 900; S.hguard = 1; guards.push(S) });
-    SFX.horn(); toast('The Royal Harbour guard is coming out: a first-rate, two ships of the line and two frigates. Run, or fight them under the towers.');
+    SFX.horn(); toast('The Royal Harbour guard is coming out: two first-rates, two ships of the line and two frigates. Beat them, smash the gate, and the castle’s Royal Guard is all that stands between you and the Treasury.');
     if (window.Chat) Chat.note('⚔ The Royal Harbour guard has sailed out after you.') }
 
   /* ---------- the Treasury break-in ---------- */
-  const TRX = () => A.x - 31, TRZ = () => A.z - 90.2;
-  function breakIn() { if (crack) return; crack = { t: 0, x: pl.p.x, z: pl.p.z, shot: 0 }; provoke('Marines! Hold E… just keep at the lock. Eight seconds and the strongbox is yours.'); SFX.horn() }
+  const TRX = () => A.x, TRZ = () => A.z + 6.6;
+  function breakIn() { if (crack) return; crack = { t: 0, x: pl.p.x, z: pl.p.z, shot: 0 }; toast('Hold E… just keep at the lock. Eight seconds and the strongbox is yours.'); SFX.horn() }
   function crackStep(dt) { if (!crack) return; if (pl.mode !== 'land' || pl.down || Math.hypot(pl.p.x - crack.x, pl.p.z - crack.z) > 3) { crack = null; toast('You left the lock. The strongbox is still in there.'); return } crack.t += dt; if (Math.random() < dt * 8) noise(2200, 900, .05, .25, 'bandpass');
-    if ((crack.shot -= dt) < 0) { crack.shot = 1.9; for (const m of marines.slice(0, 2)) { m.rotation.y = Math.atan2(pl.p.x - m.position.x, pl.p.z - m.position.z); puff(m.position.x, m.position.y + 1.4, m.position.z, rr(1), .5, rr(1), .2, .6, [.9, .9, .88], -.3) } SFX.boom(.35); hurtMe(6) }
-    if (crack.t >= 8) { crack = null; const v = 30000 + Math.floor(Math.random() * 10) * 1000; rs().tr = now(); store(); pl.carry = { n: 'Royal strongbox', v }; SFX.coin(); SFX.horn(); toast(`The Royal strongbox, ${v.toLocaleString()} gold! Get it aboard and get out alive.`); if (typeof Standing !== 'undefined') Standing.deed('prey', 20000); if (window.Chat) Chat.note('💰 You looted the Royal Treasury.') } }
+    
+    if (crack.t >= 8) { crack = null; const v = 30000 + Math.floor(Math.random() * 10) * 1000; rs().tr = now(); store(); pl.carry = { n: 'Royal strongbox', v }; SFX.coin(); SFX.horn(); toast(`The Royal strongbox, ${v.toLocaleString()} gold! Get it aboard and get out alive.`); setTimeout(() => { if (mode !== 'sea') return; Navy.hold(0); Navy.test(5); toast('The Crown’s battle fleet is coming to take the treasury back. Beat it or outrun it to Harbour Rest!') }, 9000); if (typeof Standing !== 'undefined') Standing.deed('prey', 20000); if (window.Chat) Chat.note('💰 You looted the Royal Treasury.') } }
   const treasuryDue = () => now() - rs().tr > 864e5;
+  /* the Royal Guard in the castle courtyard: every one must fall before the Treasury can be broken into */
+  let rgL = [], rgBreach = 0; const rgAlive = () => rgL.filter(s => s.hp > 0).length;
+  const RGSPOT = [[-22, -4, 'sword'], [22, -4, 'sword'], [-12, 0, 'sword'], [12, 0, 'sword'], [-6, -6, 'sword'], [6, -6, 'sword'], [-26, 3, 'gun'], [26, 3, 'gun'], [-17, 4, 'gun'], [17, 4, 'gun'], [0, 2, 'cap']];
+  function rgStep() { if (!broken() || !treasuryDue() || pl.mode !== 'land' || typeof bone !== 'function') return; const [lx, lz] = loc(pl.p.x, pl.p.z); if (Math.abs(lx) > 46 || lz < -24 || lz > 44) return;
+    if (rgBreach !== rs().g) { rgBreach = rs().g; rgL = []; for (const [x, z, k] of RGSPOT) { const s = bone(A.x + x, A.z + z, k === 'cap' ? 2 : 0, k === 'cap' ? 'cap' : k, 1); if (s) { s.rise = 0; rgL.push(s) } } SFX.horn(); toast(`The Royal Guard! ${rgL.length} of them stand between you and the Treasury in the keep.`); return }
+    for (const s of rgL) if (s.hp > 0 && !bones.includes(s)) { const n = bone(s.x, s.z, s.cap, s.kind, 1); if (n) { n.hp = s.hp; n.rise = 0; rgL[rgL.indexOf(s)] = n } } }
 
   /* ---------- the Admiralty board ---------- */
   function admiralty() { const L = $('homeL'), d = el('div', 'up'), t = el('div'), m = save.marque, late = typeof Bank !== 'undefined' && Bank.late(), n = Navy.stars(), pay = Math.round((900 + 500 * Math.min(4, Board.level())) * Standing.payK() / 50) * 100, ok_ = !m && n <= 2 && !late; $('homeT').textContent = 'The Admiralty board';
@@ -80,7 +86,7 @@ const Harbour = (() => {
     const b = el('button', 'go', ok_ ? 'Take the commission' : 'Not now'); b.disabled = !ok_; b.onclick = () => { save.marque = { need: 5, got: 0, pay, t: 1500 }; SFX.coin(); store(); closeM(); toast('Commission signed. Five pirates, twenty-five minutes.') }; d.append(t, b); L.replaceChildren(d); $('homeMsg').textContent = 'Convoy escorts are posted at the navy office in any port.'; $('homeG').textContent = `${save.gold.toLocaleString()} gold`; open_('homeM') }
 
   K.action = () => { if (!A || pl.mode !== 'land') return null; const p = pl.p;
-    if (Math.hypot(p.x - TRX(), p.z - TRZ()) < 2.4) { if (!broken()) return { l: 'The Treasury doors are barred', f: () => toast('Barred and bolted, with marines on the quay. They’d only open in the chaos of a breach at the gate.') }; if (!treasuryDue()) return { l: 'The Treasury is bare', f: () => toast(`Cleaned out. They’ll have it restocked in ${fmtM(864e5 - (now() - rs().tr))}.`) }; if (pl.carry) return null; if (crack) return { l: `Cracking the lock… ${Math.ceil(8 - crack.t)}`, f: () => { } }; return { l: 'Break into the Royal Treasury', f: breakIn } }
+    if (Math.hypot(p.x - TRX(), p.z - TRZ()) < 2.4) { if (!broken()) return { l: 'The Treasury doors are barred', f: () => toast('Barred and bolted, deep in the castle keep. They’d only open in the chaos of a breach at the harbour gate.') }; { const n = rgAlive(); if (n || !rgL.length) return { l: n ? `The Royal Guard holds the Treasury: ${n} left` : 'The Royal Guard is mustering…', f: () => toast('Beat every Royal guard in the castle before you can get at the Treasury.') } } if (!treasuryDue()) return { l: 'The Treasury is bare', f: () => toast(`Cleaned out. They’ll have it restocked in ${fmtM(864e5 - (now() - rs().tr))}.`) }; if (pl.carry) return null; if (crack) return { l: `Cracking the lock… ${Math.ceil(8 - crack.t)}`, f: () => { } }; return { l: 'Break into the Royal Treasury', f: breakIn } }
     if (Math.hypot(p.x - (A.x + 22.8), p.z - (A.z - 90.4)) < 2.2) return lord() ? { l: 'Read the Admiralty board', f: admiralty } : { l: 'The Admiralty board', f: () => toast('Commissions for Lords of Valemont only.') };
     return null };
 
@@ -99,7 +105,7 @@ const Harbour = (() => {
     if (angry > clock && dm > 700) angry = 0;
     if (hostile() && (fireT -= dt) < 0) { fireT = .9; for (let i = 0; i < towers.length; i++) { const t = towers[i]; if (towerDown(i)) continue; const D = Math.hypot(me.x - t.x, me.z - t.z); if (D > 270 || D < 12) continue; t.cd = (t.cd ?? Math.random() * 2) - .9; if (t.cd > 0) continue; t.cd = 3.4 + Math.random() * 2.2; t.n = (t.n || 0) + 1; fire(t, t.n, false) } }
     if ((smokeT -= dt) < 0) { smokeT = .25; for (let i = 0; i < towers.length; i++) if (towerDown(i)) { const t = towers[i]; puff(t.x + rr(2), t.y + 1, t.z + rr(2), rr(.4), 2 + Math.random(), rr(.4), .9, 3, [.22, .21, .2], -1.2, 1.6) } if (broken()) puff(mx + rr(10), 1, mz + rr(1), rr(.4), 2.5, rr(.4), 1, 3, [.22, .21, .2], -1.2, 1.6) }
-    for (const m of marines) m.visible = true; crackStep(dt) };
+    for (const m of marines) m.visible = true; rgStep(); crackStep(dt) };
   K.menu = (h, grid) => { if (!A || !(broken() || towers.some((_, i) => towerDown(i)))) return; const r = rs(); h('Royal Harbour'); grid([['Sea gate', broken() ? `smashed, repaired in ${fmtM(r.g - now())}` : 'shut'], ['Towers', `${towers.filter((_, i) => !towerDown(i)).length} of ${towers.length} firing`], ['Treasury', treasuryDue() ? 'full' : `restocked in ${fmtM(864e5 - (now() - r.tr))}`]]) };
   K._dbg = () => ({ gHp, angry: angry > clock, warnT, lift, towers: towers.map((t, i) => [t.hp, towerDown(i)]), inside, side });
   return K

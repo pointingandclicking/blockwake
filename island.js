@@ -186,5 +186,5 @@ let towT = 0;
 const atCasino = who => { const E = estates[who], p = E && E.src.b.includes('casino') && E.plots.casino; return p && pl.mode === 'land' && Math.hypot(pl.p.x - p.x, pl.p.z - p.oz - 12.2) < 5.5 };
 function isleAction() {
   if (window.Casino) { if (atCasino('guest')) return { l: 'Enter ' + estates.guest.src.name, f: () => Casino.enter('guest') }; if (atCasino('me')) return { l: 'Enter your casino', f: () => Casino.enter('me') } }
-  const n = save.isle ? Math.floor(save.isle.bank || 0) : 0; if (n >= 25 && nearIsle() && !pl.carry && (pl.mode === 'land' || me.v < 4) && (pl.mode !== 'land' || estates.me && Math.hypot(pl.p.x - islands[save.isle.id].x, pl.p.z - islands[save.isle.id].z) < islands[save.isle.id].R + 16)) return { l: `Load the strongbox: ${n} gold`, f: () => { save.isle.bank -= n; loadBox(n, 0) } }; return null
+  const n = save.isle ? Math.floor(save.isle.bank || 0) : 0; void n; return null
 }

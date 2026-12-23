@@ -32,6 +32,7 @@ const Navy = (() => {
   };
   const drums = () => { SFX.horn(); for (let i = 0; i < 22; i++) { const at = i * .085 + (i % 4 === 3 ? .02 : 0); tone(190, 120, .06, i % 4 ? .1 : .24, 'square', at); tone(1400, 700, .03, i % 4 ? .05 : .1, 'triangle', at) } }; // beat to quarters
   const recall = why => { for (const S of [...foes]) if (navy(S) && !S.gh && !S.gone) { if (Harp.S === S) Harp.cut(); S.gone = true; S.g.visible = false } size = 0; next = 120 + Math.random() * 60; toast(why) };
+  let holdT = 0; K.hold = s => { holdT = s > 0 ? clock + s : 0 }; K.held = () => clock < holdT;
   K.busy = () => warn > 0 || size > 0; K.clear = () => { if (size) next = Math.max(next, 120); size = 0; warn = 0 };
   K.step = dt => {
     if (mode !== 'sea') return; debt(dt); marqueStep(dt); const n = K.stars(), p = here(), fl = rich(), home = Math.hypot(p.x, p.z) < HAVEN; if (save.pardon > 0) save.pardon = Math.max(0, save.pardon - dt); else if (save.heat < fl) save.heat = Math.min(fl, save.heat + dt / 5); hot = Math.max(0, hot - dt); if (save.heat > fl && !size && !hot) save.heat = Math.max(fl, save.heat - dt / 22);
@@ -42,6 +43,7 @@ const Navy = (() => {
       const gone = mine.every(S => far_(S) > 480), on = mine.some(S => S.held > clock || stand() === S); lostT = !on && (gone || home) ? lostT + dt : 0; if (lostT > (home ? 14 : 24)) recall(home ? 'The navy won’t fight under the harbour’s guns. They’ve turned back.' : 'You lost them. The navy has turned back.'); return
     }
     if (mine.length) { if (mine.every(S => far_(S) > 520 || home)) { lostT += dt; if (lostT > 14) recall('The navy has turned back.') } return } // a friend's fight that was handed to you
+    if (clock < holdT) { if (warn) { warn = 0; next = 30 } return }
     if ((next -= dt) > 0 && !warn) return; if (K.marque() && n < 3 && !(typeof Bank !== 'undefined' && Bank.late())) return; if (n < 1 || save.sunk < SEA_LEGS || me.dead || clock < quiet || Kraken.on || Fort.near(p) || Math.hypot(p.x, p.z) < 260 || foes.some(S => S.seek && !S.gone) || about().length) { if (warn) { warn = 0; next = 30 } return }
     if (!warn) { warn = clock + 30; toast(`${SAY[n]} looking for you. ${n > 2 ? 'Get ready for a fight, or run for Harbour Rest.' : 'You have about 30 seconds.'}`); SFX.horn() } else if (clock > warn) { warn = 0; send(n) }
   };
