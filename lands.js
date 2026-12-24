@@ -17,7 +17,7 @@ const Lands = (() => {
     30: { t: 10, tc: [.45, .72, .4], s: 13, sc: [.42, .66, .36], map: [90, 150, 80] }, /* hedges */
     31: { t: 0, tc: [.5, .42, .34], s: 0, sc: [.42, .34, .27], map: [120, 98, 76] } /* tarred planks */
   });
-  const A = genIsland(MAIN, 0, 1330, 215, 'crown'), B = genIsland(ROOK, 760, -1010, 175, 'rookery');
+  const A = genIsland(MAIN, 0, 1330, 215, 'crown'), B = genIsland(ROOK, 760, -1010, 255, 'rookery');
   A.name = 'Port Sovereign'; A.seen = true; B.name = 'Blackwater Rookery';
   for (let i = trees.length - 1; i >= 0; i--) if (trees[i].I === A || trees[i].I === B) trees.splice(i, 1);
 
@@ -79,10 +79,13 @@ const Lands = (() => {
   /* ===================== BLACKWATER ROOKERY ===================== */
   each(B, (u, v, q) => { B.h[q] = -8; B.k[q] = 11 });
   const isle = (cx, cz, r, top, seed) => each(B, (u, v, q) => { const d = Math.hypot(u - cx, v - cz) / r; if (d > 1.15) return; const a = vn(u * .08 + seed, v * .08) * .6 + vn(u * .2, v * .2 + seed) * .4, e = 1 - d * (1.1 - a * .45); if (e <= 0) return; const h = Math.round(e < .18 ? e * 8 : 1.5 + (e - .18) * top * (.6 + a)); if (h > B.h[q]) { B.h[q] = h; B.k[q] = h <= 1 ? 28 : h > top * .55 ? 27 : a > .55 ? 10 : 27 } });
-  isle(0, 12, 40, 16, 1); isle(-58, -42, 18, 26, 2); isle(52, -36, 15, 8, 3); isle(-30, 58, 12, 6, 4);
+  isle(0, 8, 50, 17, 1); isle(-78, -96, 24, 30, 2); isle(84, -88, 19, 9, 3); isle(-16, -118, 11, 5, 5);
   /* the reefs: a ring of rocks, some just under the water, with one winding channel in from the south */
   const C0 = Math.atan2(-B.x, -B.z), chan = r => C0 + .3 * Math.sin(r * .05); /* the way in faces the open sea */
-  for (let t = 0; t < 900; t++) { const a = vn(t * .37, 1.3) * TAU * 4 % TAU, r = 84 + vn(t * .21, 8.7) * 82, da = Math.abs(((a - chan(r) + Math.PI * 3) % TAU) - Math.PI); if (da < .22) continue; const x = Math.sin(a) * r, z = Math.cos(a) * r, s = 1.5 + vn(t, 2) * 3.5, h = vn(t * 1.7, 5) < .45 ? -1 : Math.round(vn(t * 2.3, 7) * 5); disc(B, x, z, s, h, 27, true) }
+  const dA = (a, r) => Math.abs(((a - chan(r) + Math.PI * 3) % TAU) - Math.PI);
+  /* scattered rocks over a wide band, some awash */ for (let t = 0; t < 380; t++) { const a = vn(t * .37, 1.3) * TAU * 4 % TAU, r = 138 + vn(t * .21, 8.7) * 105; if (dA(a, r) < .2) continue; const x = Math.sin(a) * r, z = Math.cos(a) * r, s = 1.5 + vn(t, 2) * 3, h = vn(t * 1.7, 5) < .5 ? -1 : Math.round(vn(t * 2.3, 7) * 4); disc(B, x, z, s, h, 27, true) }
+  /* sea stacks: tall black pillars standing out of the water, to steer round on the way in */ for (let t = 0; t < 46; t++) { const a = vn(t * 1.91, 3.7) * TAU * 3 % TAU, r = 118 + vn(t * .77, 4.1) * 124; if (dA(a, r) < .3) continue; const x = Math.sin(a) * r, z = Math.cos(a) * r, s = 3 + vn(t, 9) * 4, h = Math.round(14 + vn(t * 3.1, 2) * 22); disc(B, x, z, s, h, 27, true); disc(B, x + s * .5, z - s * .3, s * .7, Math.round(h * 1.12), 27, true); disc(B, x, z, s + 2.2, 1, 27, true) }
+  /* a few stacks either side of the channel mouth, like gateposts */ for (const [r, s] of [[150, .36], [196, -.38], [228, .4], [126, -.36]]) { const a = chan(r) + s, x = Math.sin(a) * r, z = Math.cos(a) * r; disc(B, x, z, 4.5, 26 + (r % 7), 27, true); disc(B, x, z, 6.5, 1, 27, true) }
   /* the shanty: boardwalks on stilts, rope bridges, shacks, and the tavern in a wrecked galleon */
   const WALKS = [[-34, -22, 30, -16], [24, -30, 30, -16], [-40, -30, -34, -16], [-46, -30, -40, -26], [30, -24, 46, -20], [-8, -40, -4, -22], [4, -46, 8, -30]];
   for (const [x0, z0, x1, z1] of WALKS) rect(B, x0, z0, x1, z1, 2, 31, true); rect(B, -58, -30, -46, -28.5, 2, 31, true); rect(B, 30, -32, 46, -30.5, 2, 31, true);
@@ -90,9 +93,11 @@ const Lands = (() => {
   const SHACKS = []; for (const [x, z, w, d] of [[-32, -26, 6, 4], [-24, -26, 5, 4], [-16, -26, 6, 4], [10, -26, 6, 4], [18, -26, 5, 4], [34, -28, 5, 4], [-44, -29, 4, 3], [-6, -14, 7, 5], [12, -10, 6, 5], [-22, -6, 6, 6], [20, 4, 7, 5], [-12, 8, 6, 6]]) { const g = Math.max(2, hAt(B, x + w / 2, z + d / 2)), hh = Math.round(g + 3 + vn(x, z) * 2); rect(B, x, z, x + w, z + d, hh, vn(z, x) > .55 ? 1 : 31); SHACKS.push([x, z, x + w, z + d, g, hh]) }
   const WRECK = [22, 22]; rect(B, WRECK[0] - 4, WRECK[1] - 12, WRECK[0] + 4, WRECK[1] + 12, Math.max(9, hAt(B, WRECK[0], WRECK[1]) + 7), 1); rect(B, WRECK[0] - 1.5, WRECK[1] - 14, WRECK[0] + 1.5, WRECK[1] - 12, hAt(B, WRECK[0], WRECK[1] - 13) + 1, 31);
   /* eight hideouts on stilts round the lagoon, each with a berth on the outside */
-  const HID = [0, .35, .7, 1.05, 1.4, 1.75, -1.3, -1.65].map(a => { const r = 66, cx = Math.sin(a) * r, cz = Math.cos(a) * r, ox = Math.sin(a), oz = Math.cos(a); rect(B, cx - 4.5, cz - 4.5, cx + 4.5, cz + 4.5, 3, 31); const sx = cx + ox * 1.8, sz = cz + oz * 1.8; rect(B, sx - 2.5, sz - 2.5, sx + 2.5, sz + 2.5, 7, 1); const dx = cx - ox * 3.6, dz = cz - oz * 3.6; wet(B, cx + ox * 4.5 - 1, cz + oz * 4.5 - 1, cx + ox * 4.5 + 1, cz + oz * 4.5 + 1, 0); return { a, cx, cz, ox, oz, sx, sz, door: [B.x + sx - ox * 2.9, B.z + sz - oz * 2.9], sign: [B.x + dx + oz * 2, B.z + dz - ox * 2] } });
+  const HID = [.35, .7, 1.05, 1.4, 1.75, 2.1, -1.3, -1.65].map(a => { const r = 92, cx = Math.sin(a) * r, cz = Math.cos(a) * r, ox = Math.sin(a), oz = Math.cos(a); rect(B, cx - 4.5, cz - 4.5, cx + 4.5, cz + 4.5, 3, 31); const sx = cx + ox * 1.8, sz = cz + oz * 1.8; rect(B, sx - 2.5, sz - 2.5, sx + 2.5, sz + 2.5, 7, 1); const dx = cx - ox * 3.6, dz = cz - oz * 3.6; /* wooden steps from the water up to the platform, on the side facing the berth */ for (let s = 1; s < 3; s++) { const d = 4.5 + (3 - s) * CELL + .7, px = cx + ox * d, pz = cz + oz * d; rect(B, px - 1.6, pz - 1.6, px + 1.6, pz + 1.6, s, 31, true) } return { a, cx, cz, ox, oz, sx, sz, door: [B.x + sx - ox * 2.9, B.z + sz - oz * 2.9], sign: [B.x + dx + oz * 2, B.z + dz - ox * 2] } });
+  /* the Rookery quay: a long pier out from the beach, where ships tie up, bow to the channel */ rect(B, -26, 52, -19, 104, 2, 31); rect(B, -30, 98, -15, 104, 2, 31); for (let z = 56; z < 104; z += 8) rect(B, -26.5, z, -25.5, z + 1, 3, 1); wet(B, -36, 52, -27, 110, 0);
+  K.RQ = { x: B.x - 26 - 1, z: B.z + 86, px: B.x - 24.5, pz: B.z + 86 };
   for (const I of [A, B]) treeMesh(I);
-  seaU.isl.value[MAIN].set(A.x, A.z - 60, 150); seaU.isl.value[ROOK].set(B.x, B.z, 60);
+  seaU.isl.value[MAIN].set(A.x, A.z - 60, 150); seaU.isl.value[ROOK].set(B.x, B.z, 110);
 
   /* ===================== what sits on top: roofs, lamps, flags, people ===================== */
   const W = (I, u, v) => [I.x + u, I.z + v], NAVY = [.14, .2, .44], GOLDC = [.92, .74, .3], ROOFS = [[.72, .3, .2], [.64, .26, .18], [.36, .4, .5], [.76, .36, .22]];

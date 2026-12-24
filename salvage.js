@@ -43,7 +43,7 @@ const Salvage = (() => {
     const m = muzzle();
     if (S.st === 'aim') { if (S.t > 1.3) { S.st = 'fly'; S.t = 0; S.from = m.clone(); try { noise(500, 140, .25, .45); SFX.crack && SFX.crack(.25) } catch (e) { } } return }
     if (S.st === 'fly') { const u = Math.min(1, S.t / .55), q = new V3(S.from.x + (c.x - S.from.x) * u, S.from.y + (cy - S.from.y) * u + Math.sin(u * Math.PI) * 2.2, S.from.z + (c.z - S.from.z) * u); hook.visible = line.visible = true; hook.position.copy(q); hook.lookAt(c.x, cy, c.z); rope(m, q, .2); if (u >= 1) { S.st = 'reel'; S.t = 0; try { splash(c.x, c.z, 4, .5) } catch (e) { } } return }
-    /* reel it in: steady pulls, a pause between each, so it takes a few seconds */ const tug = .55 + .45 * Math.max(0, Math.sin(S.t * 5)), step = REEL * tug * dt, to = Math.max(0, d - 1.5);
+    /* reel it in: steady pulls, a pause between each, so it takes a few seconds */ const tug = .55 + .45 * Math.max(0, Math.sin(S.t * 5)), step = REEL * (typeof Oath !== 'undefined' ? Oath.m('reel') : 1) * tug * dt, to = Math.max(0, d - 1.5);
     if (to > .01) { c.x += (p.x - c.x) / Math.max(d, .01) * Math.min(step, to); c.z += (p.z - c.z) / Math.max(d, .01) * Math.min(step, to) }
     hook.position.set(c.x, cy + .3, c.z); rope(m, hook.position, Math.max(.05, d * .03)); if (Math.random() < dt * 6) try { noise(1800, 700, .03, .08, 'bandpass') } catch (e) { }
     if (d < 3.5) { /* alongside: stepCrates picks it up as it touches the hull */ c.x = me.x; c.z = me.z; drop() }
