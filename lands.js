@@ -49,7 +49,7 @@ const Lands = (() => {
   rect(A, -46, -210, 46, -92, -8, 11); rect(A, -92, -92, 92, -84, 3, 25); rect(A, -52, -150, -46, -92, 3, 25); rect(A, 46, -150, 52, -92, 3, 25);
   for (const x of [-22, 18]) { rect(A, x, -132, x + 4, -92, 2, 0); wet(A, x, -136.5, x + 4, -132, 2) } wet(A, -8, -95, 8, -92, 2); rect(A, -8, -92, 8, -90.5, 2, 25);
   rect(A, -54, -200, -46, -150, 4, 26); rect(A, 46, -200, 54, -150, 4, 26); rect(A, -54, -206, -13, -198, 4, 26); rect(A, 13, -206, 54, -198, 4, 26);
-  disc(A, -17, -202, 6, 18, 26); disc(A, 17, -202, 6, 18, 26);
+  disc(A, -17, -202, 6, 28, 26); disc(A, 17, -202, 6, 28, 26);
   /* the Royal Dockyard: a dry dock east of the town with a warship on the stocks */
   rect(A, 56, -116, 100, -84, 3, 25); rect(A, 62, -112, 94, -88, -2, 25); rect(A, 52, -112, 56, -88, -8, 11);
   /* houses along each terrace, leaving the grand stair and two side stairs clear */
@@ -122,7 +122,7 @@ const Lands = (() => {
     for (let z = -110; z <= -90; z += 2.2) { const w = 5 * Math.sin((z + 110) / 20 * Math.PI) + 1; box(b, X + 78 - w, -1.6, Z + z, X + 78 + w, -1, Z + z + .5, 1, [.45, .3, .18]); box(b, X + 78 - w - .1, -1, Z + z, X + 78 - w + .3, 3 + w * .3, Z + z + .5, 1, [.5, .34, .2]); box(b, X + 78 + w - .3, -1, Z + z, X + 78 + w + .1, 3 + w * .3, Z + z + .5, 1, [.5, .34, .2]) }
     box(b, X + 77.6, -1.6, Z - 111, X + 78.4, -1, Z - 89, 1, [.4, .26, .15]); box(b, X + 96, 3, Z - 100, X + 97, 22, Z - 99, 1, [.35, .25, .16]); box(b, X + 78, 21, Z - 100, X + 97, 22, Z - 99, 1, [.35, .25, .16]); box(b, X + 79, 12, Z - 99.7, X + 79.2, 21, Z - 99.5, 16, [.2, .2, .2]);
     /* the moles: lamps, crenels and the gate fort tops (the Royal Harbour chain hangs between them later) */
-    for (const s of [-1, 1]) { ringCren(b, X + s * 17, Z - 202, 6, 18, cw); cone(b, X + s * 17, Z - 202, 6.3, 18.9, 7, NAVY); flag(b, X + s * 17, 25.6, Z - 202, NAVY, 4); for (let z = -196; z <= -152; z += 11) { box(b, X + s * 50 - .1, 4, Z + z, X + s * 50 + .1, 7, Z + z + .2, 1, [.2, .2, .22]); box(q, X + s * 50 - .3, 7, Z + z - .2, X + s * 50 + .3, 7.6, Z + z + .4, 16, [1, .85, .5]) } }
+    for (const s of [-1, 1]) { ringCren(b, X + s * 17, Z - 202, 6, 28, cw); cone(b, X + s * 17, Z - 202, 6.3, 28.9, 7, NAVY); flag(b, X + s * 17, 35.6, Z - 202, NAVY, 4); for (let z = -196; z <= -152; z += 11) { box(b, X + s * 50 - .1, 4, Z + z, X + s * 50 + .1, 7, Z + z + .2, 1, [.2, .2, .22]); box(q, X + s * 50 - .3, 7, Z + z - .2, X + s * 50 + .3, 7.6, Z + z + .4, 16, [1, .85, .5]) } }
     for (const [u, v] of TOWERS) { const h = hAt(A, u, v); ringCren(b, X + u, Z + v, 3.6, h, cw); flag(b, X + u, h, Z + v, NAVY, 5); box(q, X + u - .5, h - 4, Z + v - 3.7, X + u + .5, h - 2.6, Z + v - 3.55, 16, [1, .8, .5]) }
     /* the lighthouse lamp */
     const lt = hAt(A, LH[0], LH[1]); box(b, X + LH[0] - 3, lt, Z + LH[1] - 3, X + LH[0] + 3, lt + .4, Z + LH[1] + 3, 12, [.25, .25, .28]); box(q, X + LH[0] - 1.8, lt + .4, Z + LH[1] - 1.8, X + LH[0] + 1.8, lt + 3, Z + LH[1] + 1.8, 16, [1, .92, .6]); cone(b, X + LH[0], Z + LH[1], 2.6, lt + 3, 3, [.72, .16, .14]);
