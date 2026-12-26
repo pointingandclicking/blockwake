@@ -162,8 +162,9 @@ const Port = (() => {
   async function sellSelf() { const id = self_.id; try { const r = await Net.call('voyage_collect', { p_id: id }); self_ = null; save.gold += r.paid; store(); SFX.coin(); toast(r.raided ? `Only scraps were left: +${fmt(r.paid)} gold.` : `Sold your cargo for ${fmt(r.paid)} gold${r.duty ? ` after ${fmt(r.duty)} port duty` : ''}.`); refresh() } catch (e) { toast(e.message) } }
 
   /* ---------- the panel at the port ---------- */
-  let tab = 'ships';
-  K.panel = async (t) => { const L = $('homeL'), say = t => { $('homeMsg').textContent = t }; if (t) tab = t; $('homeT').textContent = 'Port Meridian'; $('homeG').textContent = `${fmt(save.gold)} gold`; L.replaceChildren(); open_('homeM');
+  let tab = 'ships'; K.openAt = null;
+  /* the port's own panel doesn't stop the world: ships keep coming and going behind it */ K.live = () => !!K.openAt && modal === 'homeM' && $('homeT').textContent === 'Port Meridian';
+  K.panel = async (t) => { const L = $('homeL'), say = t => { $('homeMsg').textContent = t }; if (t) tab = t; $('homeT').textContent = 'Port Meridian'; $('homeG').textContent = `${fmt(save.gold)} gold`; L.replaceChildren(); open_('homeM'); K.openAt = modal;
     if (!Net.on || !on()) { say('Port Meridian is run by the captains themselves, so it needs the online version. Sign in under Crews and ranks.'); return } say('Checking the harbour master’s books…'); await refresh(); if (!info) { say('Couldn’t reach the harbour master. Try again in a moment.'); return } draw() };
   const DUTY = [0, 10, 12, 15], ORDER = [0, 25000, 40000, 60000], UP = [0, 0, 400000, 900000];
   const dutyOf = i => i.owner ? DUTY[i.level || 1] : 0, cut = (i, v) => Math.floor(v * dutyOf(i) / 100);
