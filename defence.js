@@ -17,6 +17,7 @@ const Defence = (() => {
   add('barracks', 'Barracks', 5, 7000, 8, ['cottages', 'tower'], 'Four militia live here. They turn out and fight anyone who lands, and come back after they fall.', 'barracks');
   for (const b of D) { BUILD.push(b); BB[b.k] = b; SIZE[b.k] = b.sz }
   K.list = D; K.is = k => !!(BB[k] && BB[k].def);
+  /* what the server accepts for an island's buildings, until it learns the defence names: no digits, at most 20 */ K.WIDE = false; K.wire = b => K.WIDE ? b.slice(0, 48) : b.filter(k => /^[a-z]{2,12}$/.test(k)).slice(0, 20);
   /* ---------- what they look like (drawn by the island builder, with its own kit) ---------- */
   K.models = ({ bs, bx, beam, gl, gun_, barrel, skull, TIM, TIM2, DARK, lit, pole }) => { const ST = [1, .98, .95], ST2 = [.86, .84, .82], IRON = [.2, .2, .24], m = {};
     const cannon = p => { for (let i = 0; i < 4; i++) bx(p, .3 + i * .06, i * 1.6, .3 + i * .06, 5.7 - i * .06, i * 1.6 + 1.6, 5.7 - i * .06, 12, i % 2 ? ST2 : ST); bx(p, 0, 6.4, 0, 6, 6.8, 6, 12, ST2); for (const [x, z] of [[0, 0], [4.9, 0], [0, 4.9], [4.9, 4.9], [2.45, 0], [2.45, 4.9], [0, 2.45], [4.9, 2.45]]) bs(p, x, 6.8, z, x + 1.1, 7.6, z + 1.1, 12, ST); bs(p, 1.6, 6.8, 1.6, 4.4, 7.2, 4.4, 1, TIM); beam(p, [3, 7.5, 1.6], [3, 7.75, 5.9], .62, 16, IRON, .5); bs(p, 2.55, 7.25, 5.6, 3.45, 8.2, 6.2, 16, [.14, .14, .16]); for (const a of [2.1, 3.6]) bs(p, a, 7.2, 2.2, a + .3, 7.9, 3.6, 16, TIM2); gl(p, .4, 4.4, 6.02, 1, 5.1, 6.1, lit); pole(p, 5.3, 7.6, .7, 3, 1.8); return [6, 6, 7] };
