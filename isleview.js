@@ -20,7 +20,7 @@ const Gov = (() => {
 
   K.load = s => { const q = s && s.isle, x = S(); if (!x) return; K.loadLife(q); x.lay = {}; x.lv = {}; const L = q && q.lay; if (L && typeof L === 'object') for (const [k, v] of Object.entries(L)) if (SIZE[k] && Array.isArray(v) && v.length === 3 && v.every(Number.isInteger)) x.lay[k] = [clamp(v[0], 0, 400), clamp(v[1], 0, 400), v[2] & 3]; const V = q && q.lv; if (V && typeof V === 'object') for (const [k, v] of Object.entries(V)) if (BB[k] && !WORKS[k]) x.lv[k] = clamp(v | 0, 1, 3) };
   /* shared with other captains as text: "mill:40.52.1.2,farm:..." (cell i, cell j, turn, level) */
-  K.code = () => { const s = S(); if (!s) return ''; return Object.keys(E() ? E().plots : {}).filter(k => SIZE[k] && (s.lay[k] || lvOf(k) > 1) && (typeof Defence === 'undefined' || !Defence.wire || Defence.wire([k]).length)).map(k => { const p = E().plots[k], L = s.lay[k] || [p.i, p.j, 0]; return `${k}:${L[0]}.${L[1]}.${L[2]}.${lvOf(k)}` }).join(',').slice(0, 600) };
+  K.code = () => { const s = S(); if (!s) return ''; return Object.keys(E() ? E().plots : {}).filter(k => SIZE[k] && (s.lay[k] || lvOf(k) > 1) && (typeof Defence === 'undefined' || !Defence.wire || Defence.wire([k]).length)).map(k => { const p = E().plots[k], L = s.lay[k] || [p.i, p.j, 0]; return `${k}:${L[0]}.${L[1]}.${L[2]}.${lvOf(k)}` }).join(',').slice(0, 1600) };
   K.parse = t => { const lay = {}, lv = {}; if (typeof t !== 'string') return { lay, lv }; for (const part of t.split(',').slice(0, 20)) { const m = /^([a-z]{2,12}):(\d{1,3})\.(\d{1,3})\.([0-3])\.([1-3])$/.exec(part); if (!m || !SIZE[m[1]]) continue; lay[m[1]] = [+m[2], +m[3], +m[4]]; lv[m[1]] = +m[5] } return { lay, lv } };
   const share = () => { if (window.Isles && Isles.layout) Isles.layout(K.code()) };
 

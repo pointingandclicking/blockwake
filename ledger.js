@@ -33,7 +33,7 @@ const Ledger = (() => {
     out.push(UK.strip([['💰', 'In your purse', num(save.gold), 'gold'], ['⭐', 'Wanted', n ? '★'.repeat(n) : 'No', n ? 'bad' : 'good'], ...(I ? [['🏝️', 'Island earns', `${num(income() * 60)}/hr`], ['🏦', 'Island bank', num(I.bank || 0)]] : []), ...(boxVal() ? [['📦', 'Strongbox', num(boxVal()), 'gold']] : []), ['💎', 'All together', num(K.worth())]]));
     const ports = typeof Port !== 'undefined' && Port.info() ? Port.info() : null;
     out.push(UK.tabs([{ k: 'now', ic: '🧭', t: 'Right now' }, { k: 'isle', ic: '🏝️', t: 'Island' }, { k: 'world', ic: '👑', t: 'Rank & world' }, { k: 'trade', ic: '⚖️', t: 'Captains & trade' }], mTab, k => { mTab = k; K.menu() }));
-    if (mTab === 'now') {
+    if (mTab === 'now') { if (typeof Raid !== 'undefined') { const rc = Raid.card(); if (rc) out.push(rc) }
       out.push(UK.card({ ic: '📜', t: 'Your job', s: save.job && typeof jobText === 'function' ? jobText() : 'No job right now. The harbour board has work when you dock.' }));
       out.push(UK.card({ ic: '⚖️', t: 'Trade at sea', s: Tender.on() ? 'The guild tender is on her way or alongside.' : 'Call a guild tender to your ship. Buy and sell goods and use the captains’ market without sailing to port.', chips: [['🪙', `${num(Tender.fee)} to call`], ['⏱', 'about 30 s'], ['📈', 'prices 15% worse', 'dim']], btns: [['Call a tender', () => { if (Tender.call()) closeM() }, { go: 1, off: !Tender.can() || purse() < Tender.fee }]] }));
       { const c = typeof Port !== 'undefined' ? Port.hudLine() : ''; out.push(UK.card({ ic: '🚢', t: 'Cargo runs', s: c || 'No cargo runs going. Buy cargo ships at Port Meridian (lower right of the chart).', btns: c ? [] : [] })) }
