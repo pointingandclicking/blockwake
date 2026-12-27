@@ -16,7 +16,7 @@ window.Casino = (() => {
   C.login = async () => { const n = await C.giveBack(); if (n > 0) toast(`${num(n)} gold from your unfinished run is back in the casino vault`); await C.sync(); C.refresh(); if (mine && !mine.open && built('casino')) setTimeout(() => toast('Your casino’s tables are closed, so other captains can’t play there. Open them from the books in your casino.'), 4000) };
   C.reopen = async () => { try { await C.sync(); if (mine && !mine.open) { await Net.call('set_casino_open', { p_open: true }); mine = await Net.call('my_casino') } } catch (e) { } };
   // Keep the server's copy of your casino in step with the island
-  C.sync = async name => { if (!on() || !built('casino')) return; mine = await Net.call('my_casino').catch(() => null); const n = name || mine && mine.name || (Net.name() + ' Casino').slice(0, 24).trim(); await Net.call('open_casino', { p_name: n, p_isle: save.isle.id, p_built: save.isle.b }); mine = await Net.call('my_casino') };
+  C.sync = async name => { if (!on() || !built('casino')) return; mine = await Net.call('my_casino').catch(() => null); const n = name || mine && mine.name || (Net.name() + ' Casino').slice(0, 24).trim(); await Net.call('open_casino', { p_name: n, p_isle: save.isle.id, p_built: save.isle.b.filter(k => /^[a-z]{2,12}$/.test(k)).slice(0, 20) }); /* the casino list only needs the town; defences carry numbers it won't take */ mine = await Net.call('my_casino') };
 
   /* ---------- finding a table ---------- */
   C.listUI = async () => {
