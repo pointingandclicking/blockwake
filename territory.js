@@ -14,7 +14,7 @@ const Territory = (() => {
   K.places = () => P;
   const info = i => list.find(h => h.id === i) || null;
   const hue = s => { let h = 7; for (const c of String(s || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360 };
-  const colour = h => !h || !h.owner ? '#cfd6dc' : h.mine ? '#ffd23f' : `hsl(${hue(h.owner)},75%,62%)`;
+  const colour = h => !h || !h.owner ? '#cfd6dc' : window.Isles && Isles.colourOf ? Isles.colourOf(h.owner) : `hsl(${hue(h.owner)},75%,62%)`;
   K.colour = colour;
   const col3 = h => { const c = new THREE.Color(colour(h)); return [c.r, c.g, c.b] };
   /* ---------- what they look like ---------- */

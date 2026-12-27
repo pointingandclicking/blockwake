@@ -59,7 +59,13 @@ window.Isles = (() => {
   I_.mode = o => { const p = window.Live && Live.peers.get(o.tag); return p && p.isle && p.isle.id === o.id ? p.isle.g : o.guest }; I_.welcome = (o, p) => { const g = I_.mode(o); return g === 0 || g === 1 && (p ? !!o.crew && p.crewName === o.crew : o.mate) };
 
   /* ---------- the chart ---------- */
-  const COL = ['#e0574f', '#4f8fe0', '#4fb56a', '#b46be0', '#e8a53a', '#5c6270', '#35b3bd', '#c98b52'], hash = t => [...String(t)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), colour = o => COL[hash(o.tag) % 8]; I_.colour = colour;
+  const COL = ['#e0574f', '#4f8fe0', '#4fb56a', '#b46be0', '#e8a53a', '#5c6270', '#35b3bd', '#c98b52'], hash = t => [...String(t)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), colour = o => I_.colourOf(o && o.name); I_.colour = colour;
+  /* one colour per captain, the same on everyone's screen: captains with islands (and anyone holding a place) share out a
+     palette in name order, each taking the first free colour from where their name falls, so no two clash */
+  const PAL = ['#e0574f', '#4f8fe0', '#4fb56a', '#b46be0', '#e8a53a', '#35b3bd', '#e05fa8', '#8fd14f', '#c98b52', '#6c7ce8', '#d9c84a', '#4fc99a'];
+  let cmap = new Map(), ckey = '';
+  I_.colourOf = name => { name = String(name || ''); if (!name) return '#cfd6dc'; const names = new Set([...I_.all.values()].map(o => o.name).filter(Boolean)); try { for (const h of (typeof Territory !== 'undefined' && Territory.test && Territory.test.info()) || []) if (h.owner) names.add(h.owner) } catch (e) { } names.add(name);
+    const key = [...names].sort().join('|'); if (key !== ckey) { ckey = key; cmap = new Map(); const used = new Set(); for (const n of [...names].sort()) { let i = hash(n) % PAL.length; for (let k = 0; k < PAL.length && used.has(i); k++) i = (i + 1) % PAL.length; used.add(i); cmap.set(n, PAL[i]) } } return cmap.get(name) };
   I_.at = (x, z) => islands.find(I => Math.hypot(I.x - x, I.z - z) < I.R + 26);
   I_.about = I => { const o = I_.owner(I.id), my = save.isle && save.isle.id === I.id, b = my ? save.isle.b : o ? o.built : [], d = Math.round(Math.hypot(I.x - here().x, I.z - here().z)), deed = DEEDS.find(q => q[0] === I.id), list = b.filter(k => k !== 'roads').map(k => BB[k].n.toLowerCase()); return { name: window.Show ? Show.name(I) : I.name, who: I.id === FORT ? Fort.about() : !I.id ? 'The harbour. Safe water, a shipyard and the bank.' : my ? 'Your island' : o ? `Home of ${o.name}${o.crew ? ` of ${o.crew}` : ''}` : `Unclaimed. The deed is ${deed[1].toLocaleString()} gold at Harbour Rest.`, built: !I.id || I.id === FORT ? '' : list.length ? 'Built: ' + list.join(', ') + '.' : my || o ? 'Nothing built yet.' : '', door: my ? ['Everyone’s welcome.', 'Your crew is welcome.', 'No visitors.'][save.isle.guest || 0] : o ? (I_.welcome(o) ? 'You’re welcome there.' : 'No visitors.') : '', dist: `${d} m away` } };
   return I_
