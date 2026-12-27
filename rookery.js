@@ -17,7 +17,15 @@ const Rook = (() => {
     for (let z = 58; z < 102; z += 9) { const X = bb.x - 25.6, Z = bb.z + z; box(b, X - .3, 2, Z - .3, X + .3, 2.8, Z + .3, 16, [.18, .16, .14]); box(b, X + 4.5, 2, Z - .1, X + 4.7, 4.6, Z + .1, 16, [.25, .2, .15]); box(q, X + 4.3, 4.6, Z - .3, X + 4.9, 5.2, Z + .3, 16, [1, .78, .45]) }
     const g = new THREE.Group(); g.add(new THREE.Mesh(geo(b), M.solid), new THREE.Mesh(geo(q), M.glow)); scene.add(g);
     const sg = signMesh('Rookery quay · tie up here', 4.6); sg.position.set(bb.x - 22.5, 5.4, bb.z + 104.4); scene.add(sg);
-    const tg = signMesh('The Black Gull · tavern', 3.6); const d = Tavern.door(); tg.position.set(d.x, d.y + 3.4, d.z - .3); scene.add(tg) }
+    /* the tavern's door: a planked wall across the galleon's bow, a lit doorway with a heavy door standing open, lanterns and a step */
+    { const d = Tavern.door(), b2 = bucket(), q2 = bucket(), y = d.y, z = d.z + 1.3, x = d.x, WD = [.36, .25, .15], DK = [.2, .14, .09];
+      box(b2, x - 2.3, y, z - .1, x - .8, y + 4.4, z + .25, 1, WD); box(b2, x + .8, y, z - .1, x + 2.3, y + 4.4, z + .25, 1, WD); box(b2, x - .8, y + 3, z - .1, x + .8, y + 4.4, z + .25, 1, WD);
+      box(b2, x - 1, y, z - .25, x - .8, y + 3.1, z + .3, 16, DK); box(b2, x + .8, y, z - .25, x + 1, y + 3.1, z + .3, 16, DK); box(b2, x - 1, y + 3, z - .25, x + 1, y + 3.25, z + .3, 16, DK);
+      box(q2, x - .8, y, z + .2, x + .8, y + 3, z + .3, 16, [1, .62, .3]); box(b2, x + .8, y, z - 1.4, x + .95, y + 2.9, z - .1, 16, [.42, .29, .17]); for (const s of [-1, 1]) box(b2, x + .9 + (s < 0 ? -.05 : 0), y + .6 + (s + 1) * .9, z - 1.2, x + 1, y + .8 + (s + 1) * .9, z - .3, 16, [.15, .15, .17]);
+      box(b2, x - 1.4, y - .3, z - 1.6, x + 1.4, y + .05, z + .1, 1, [.42, .3, .18]);
+      for (const s of [-1, 1]) { box(b2, x + s * 1.5 - .06, y + 2.3, z - .5, x + s * 1.5 + .06, y + 2.5, z - .1, 16, DK); box(q2, x + s * 1.5 - .2, y + 2.5, z - .7, x + s * 1.5 + .2, y + 3, z - .3, 16, [1, .72, .35]) }
+      const dg = new THREE.Group(); dg.add(new THREE.Mesh(geo(b2), M.solid), new THREE.Mesh(geo(q2), M.glow)); scene.add(dg);
+      const tg = signMesh('The Black Gull · tavern', 3.6); tg.position.set(x, y + 5.2, z - .35); scene.add(tg) } }
   function signMesh(text, w) { const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#1a120c'; x.fillRect(0, 0, 512, 96); x.strokeStyle = '#c9963f'; x.lineWidth = 6; x.strokeRect(5, 5, 502, 86); x.fillStyle = '#f1d38a'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '400 46px "Pirata One","Alegreya Sans",serif'; x.fillText(text, 256, 51, 480); const t = new THREE.CanvasTexture(c), m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 96 / 512), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); return m }
   K.sign = signMesh;
   K.step = dt => { if (!Lands.at || !Lands.at.rook || mode !== 'sea') return; if (!built && Math.hypot(here().x - B().x, here().z - B().z) < 700) build();
