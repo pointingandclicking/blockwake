@@ -136,7 +136,7 @@ function raise(who = 'me', src = save.isle, job = save.works && save.works.phase
     if (p && p.y > p.lo) box(B0, p.ox, p.lo - .5, p.oz, p.ox + p.n * s, p.y, p.oz + p.n * s, 12, WHITE); add(B0, b); add(G0, g) }
   E.f = 1; const m = new THREE.Mesh(geo(B0), M.solid); m.castShadow = m.receiveShadow = true; E.g.add(m); if (G0.p.length) E.g.add(new THREE.Mesh(geo(G0), M.glow)); for (const [x, y, z, k, kind] of E.flags) { const q = new THREE.Mesh(flagGeo, Flags.mat(Flags.of(who, I.id), kind)); q.position.set(x, y, z); q.scale.setScalar(k); q.rotation.y = -wind.a + 1.57; q.castShadow = true; E.g.add(q) } scene.add(E.g); Decor.build(E)
 }
-const nearIsle = () => save.isle && Math.hypot(me.x - islands[save.isle.id].x, me.z - islands[save.isle.id].z) < islands[save.isle.id].R + 48;
+const nearIsle = () => save.isle && Math.hypot(me.x - islands[save.isle.id].x, me.z - islands[save.isle.id].z) < islands[save.isle.id].R + 70;
 const offIsle = (I, da, r) => { const a = jettyDir(I) + da; return { x: I.x + Math.sin(a) * (I.R + r), z: I.z + Math.cos(a) * (I.R + r), h: a } }, isleSpot = () => offIsle(islands[save.isle.id], 0, 34);
 
 /* ---------- the works crew ---------- */
