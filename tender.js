@@ -6,7 +6,7 @@ const Tender = (() => {
   const K = {}, FEE = 1500, WAIT = 240, SPEED = 13;
   let T = null; /* { g, tag, x, z, h, st: 'coming' | 'here' | 'going', t } */
   const fmt = n => Math.round(n).toLocaleString();
-  K.fee = FEE; K.on = () => !!T;
+  K.fee = FEE; K.on = () => !!T; K.here = () => !!T && T.st === 'here';
   K.can = () => mode === 'sea' && !me.dead && !T && !haven() && !inPort();
   function label() { const c = document.createElement('canvas'); c.width = 768; c.height = 110; const x = c.getContext('2d'); x.textAlign = 'center'; x.lineWidth = 10; x.strokeStyle = '#06303b'; x.font = '700 56px "Alegreya Sans",sans-serif'; x.fillStyle = '#9fe8c4'; x.strokeText('Guild trading tender', 384, 70); x.fillText('Guild trading tender', 384, 70);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); s.scale.set(12, 1.75, 1); s.position.y = 13; s.renderOrder = 6; return s }
