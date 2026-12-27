@@ -1,7 +1,7 @@
 'use strict';
 /* Blockwake island: plans, the works crew that builds them, strongbox runs, thieves and wrecks */
 Object.assign(save, { works: null, box: null, wreck: null });
-const DEEDS = [[10, 4500], [9, 5000], [7, 5000], [3, 5200], [11, 5600], [1, 6000], [4, 6500], [6, 6500], [12, 6500], [5, 7000], [2, 7500], [8, 8000]];
+const DEEDS = [[10, 22000], [9, 25000], [7, 25000], [3, 26000], [11, 28000], [1, 30000], [4, 32000], [6, 32000], [12, 33000], [5, 35000], [2, 38000], [8, 40000]];
 // c: gold, m: minutes of work, need: what must stand first, inc: gold a minute while you sail
 const BUILD = [
   { k: 'jetty', n: 'Jetty', c: 1000, m: 3, d: 'Dock, repair and shop at your own island.' },
@@ -21,7 +21,7 @@ const BUILD = [
   { k: 'casino', n: 'Casino', c: 16000, m: 15, need: ['roads', 'cottages', 'tower'], inc: 24, d: 'Locals play every day, and real captains can sail in and gamble their gold at your tables.' }];
 const BB = Object.fromEntries(BUILD.map(b => [b.k, b]));
 const worth = () => save.gold + (save.vault || 0) + SHOP.reduce((a, s) => a + (save.owned.includes(s.n) ? s.price : 0), 0) + UPG.reduce((a, u) => a + u.c.slice(0, lv(u.k)).reduce((x, y) => x + y, 0), 0) + (save.isle ? 5000 : 0) + Bank.bonded() - Bank.owed();
-const canBuyIsle = () => worth() >= 6000 || SHOP.some(s => s.price >= 2600 && save.owned.includes(s.n)), built = k => !!(save.isle && save.isle.b.includes(k));
+const canBuyIsle = () => worth() >= 25000, built = k => !!(save.isle && save.isle.b.includes(k));
 const income = () => save.isle ? Math.round(BUILD.reduce((a, b) => a + (built(b.k) ? (b.inc || 0) * Gov.mult(b.k) : 0), 0) * Gov.mood()) : 0, bankCap = () => income() * (built('store') ? 20 * Gov.storeK() : 20);
 
 /* ---------- raising buildings ---------- */

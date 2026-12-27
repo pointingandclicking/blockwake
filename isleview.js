@@ -11,7 +11,7 @@ const Gov = (() => {
   const S = () => save.isle, E = () => estates.me, I = () => S() && islands[S().id], num = n => Math.round(n).toLocaleString();
   const lvOf = (k, src = S()) => !src ? 1 : WORKS[k] ? (src === S() ? src.wl || 1 : ((src.lv || {})[k] || 1)) : ((src.lv || {})[k] || 1);
   /* what a level does for each kind of building */
-  const EFF = k => WORKS[k] ? 'works faster, and each piece costs less to make' : k === 'tower' ? 'fires faster at enemies near the island' : k === 'store' ? 'holds more of your island’s earnings before the bank is full' : BB[k] && BB[k].inc ? `earns more: ${num(BB[k].inc)} gold a minute at level 1, then ${num(BB[k].inc * 1.5)} and ${num(BB[k].inc * 2.1)}` : '';
+  const EFF = k => WORKS[k] ? 'works faster, and each piece costs less to make' : k === 'tower' ? 'fires faster at enemies near the island' : k === 'store' ? 'holds more of your island’s earnings before the bank is full' : typeof Defence !== 'undefined' && Defence.ups(k) ? Defence.eff(k) : BB[k] && BB[k].inc ? `earns more: ${num(BB[k].inc)} gold a minute at level 1, then ${num(BB[k].inc * 1.5)} and ${num(BB[k].inc * 2.1)}` : '';
   const ups = k => !!EFF(k) && !!SIZE[k];
   K.mult = k => { const s = S(); if (!s) return 1; if (s.life && s.life.dmg && s.life.dmg[k]) return 0; if (WORKS[k]) return 1; return MULT[clamp(lvOf(k), 1, 3)] };
   K.towerK = () => [1, 1, 1.5, 2][clamp(lvOf('tower'), 1, 3)];
